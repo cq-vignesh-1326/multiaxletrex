@@ -1,4 +1,4 @@
-# Convoy Fleet Desk
+# PalaniMurugan Fleet Accounts
 
 Bilingual (English / தமிழ்) accounts book for a transport office: one trip sheet per vehicle round,
 rent payments per load, diesel and expense heads, driver advances and settlement, reports, and
@@ -10,6 +10,8 @@ PDF / WhatsApp export. Next.js 14 + MongoDB.
 2. Fill in `.env.local` (see `.env.example`):
    - `MONGODB_URI` — replace `<db_user>` and `<db_password>`. The database (`multiaxletrex`) is created on first write.
    - `JWT_SECRET`, `SUPERADMIN_SECRET` — long random strings.
+   - `ANTHROPIC_API_KEY` — optional. Lets Quick add send typed text and bill photos to Claude. Without it, Fill uses
+     the built-in reader and Scan bill is hidden.
 3. `npm run dev` → http://localhost:3000
 4. Create the office and its owner login once:
 
@@ -21,7 +23,7 @@ PDF / WhatsApp export. Next.js 14 + MongoDB.
    ```
 
 5. Log in. The first screen offers **Restore a backup** (paste the text from *Backup or restore* in the old
-   Convoy page), **Load sample sheets**, or **Start empty**.
+   fleet page), **Load sample sheets**, or **Start empty**.
 
 The owner can add more office logins under **Drivers & vehicles → Office logins**.
 

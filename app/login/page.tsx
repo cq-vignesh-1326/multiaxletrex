@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Brand } from '@/components/convoy/ui'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -35,7 +36,7 @@ export default function LoginPage() {
   return (
     <div className="login">
       <form className="panel" onSubmit={submit} noValidate>
-        <div className="brand"><i /><div>Convoy<small>FLEET ACCOUNTS</small></div></div>
+        <Brand />
         <div className="f">
           <label htmlFor="l-e">Email <span className="ta">மின்னஞ்சல்</span></label>
           <input id="l-e" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />

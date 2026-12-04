@@ -4,11 +4,11 @@ import './globals.css'
 
 const body = Figtree({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body' })
 const display = Poppins({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-display' })
-const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' })
+const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono' })
 const tamil = Noto_Sans_Tamil({ subsets: ['tamil'], weight: ['400', '500'], variable: '--font-tamil' })
 
 export const metadata: Metadata = {
-  title: 'Convoy Fleet Desk',
+  title: 'PalaniMurugan Fleet Accounts',
   description: 'Trip sheets, driver accounts and reports for transport offices',
 }
 

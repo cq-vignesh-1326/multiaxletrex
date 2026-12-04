@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import { monthOf } from '@/lib/convoy/calc'
 import { inr, monLbl, T } from '@/lib/convoy/format'
 import type { Sheet } from '@/lib/convoy/types'
@@ -10,6 +11,14 @@ import { useBook } from './BookProvider'
 export function B({ en, ta }: { en: React.ReactNode; ta: string }) {
   return <>{en} <span className="ta">{ta}</span></>
 }
+
+/** Logo and app name: side menu, phone top bar and login. */
+export const Brand = () => (
+  <div className="brand">
+    <Image src="/logo.jpg" alt="Lord Murugan" width={176} height={222} unoptimized priority />
+    <div>PalaniMurugan<small>FLEET ACCOUNTS</small></div>
+  </div>
+)
 
 export function Head({ title, sub, children }: { title: React.ReactNode; sub: React.ReactNode; children?: React.ReactNode }) {
   return (

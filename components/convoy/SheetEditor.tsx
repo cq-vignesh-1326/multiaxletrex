@@ -617,7 +617,7 @@ export function SheetEditor({ id }: { id: string }) {
   )
 
   // ---------- live tiles under the title ----------
-  const [sEn, sTa] = s.settled ? ['Settled', 'முடிந்தது'] : settleWords(r.settle)
+  const [sEn, sTa] = s.settled ? ['Settled', 'முடிந்தது'] : r.settle > 0 ? ['Pay driver', 'டிரைவருக்கு கொடு'] : settleWords(r.settle)
   const tiles = (
     <section className="tiles">
       <div className="tile c-green"><i className="ti"><Icon name="rupee" /></i><div>

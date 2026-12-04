@@ -10,6 +10,8 @@ export type SyncMode = 'loading' | 'pending' | 'shared' | 'error'
 interface Session {
   user: { id: string; email: string; full_name: string; role: 'owner' | 'staff' }
   company: { name: string }
+  /** Claude is set up on the server (Fill and Scan bill). */
+  ai?: boolean
 }
 
 interface BookCtx {

@@ -2,9 +2,10 @@
 
 Guidance for Claude Code when working in this repository.
 
-## Project: Convoy Fleet Desk
+## Project: PalaniMurugan Fleet Accounts
 
-Accounts book for a Tamil Nadu transport office, ported from a single-file "Convoy Fleet Desk" artifact.
+Accounts book for a Tamil Nadu transport office, ported from a single-file "Convoy Fleet Desk" artifact
+(old name: keep it out of anything visible; code paths like `lib/convoy` stay).
 Every label is bilingual (English + Tamil). **Stack:** Next.js 14 (App Router), React 18, TypeScript (strict),
 MongoDB via Mongoose, Zod. Plain CSS in `app/globals.css` (no Tailwind). PDF via `jspdf` + `html2canvas`.
 
@@ -35,6 +36,9 @@ npm run lint
 - **Auth:** JWT in the http-only `authToken` cookie (`lib/auth.ts`). `withAuth(handler, { ownerOnly })` in
   `lib/middleware.ts` passes the token payload `{ userId, email, role, companyId }`. Roles: `owner`, `staff`.
   `POST /api/auth/setup` (header `x-superadmin-secret`) creates a company and its owner.
+- **Claude (optional):** `POST /api/ask` reads quick-add text (Haiku) or a bill photo (Opus) into entries
+  (`lib/convoy/ask.ts`). Needs `ANTHROPIC_API_KEY`; `/api/auth/me` returns `ai`. Without it, or on failure, Fill uses
+  `readQuick` in `smart.ts` and Scan bill is hidden.
 - **Every book query filters by `company_id`** from the token — never from the request body.
 
 ## Key rules from the paper process

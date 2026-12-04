@@ -15,15 +15,15 @@ function pdfPages(s: Sheet): string[] {
   const TA = `font-family:var(--font-tamil),'Noto Sans Tamil',sans-serif;font-weight:400`
   const tb = `border-collapse:collapse;width:100%;font-size:10.8px`
   const th = `text-align:left;padding:5px 6px;background:${C.head};border-bottom:1px solid ${C.line};font-weight:700;font-size:10.5px;vertical-align:bottom`
-  const td = `padding:4px 6px;border-bottom:1px solid ${C.line};vertical-align:top`
+  const td = `white-space:normal;padding:4px 6px;border-bottom:1px solid ${C.line};vertical-align:top`
   const nr = `text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap`
   const L = (en: string, ta: string) => `${en}<div style="${TA};font-size:9.5px;color:${C.mute}">${ta}</div>`
   const by = (v: string) => (v === 'driver' ? 'Driver / டிரைவர்' : 'Office / ஆபிஸ்')
   const PM: Record<string, string> = { account: 'Account / அக்கவுண்ட்', cheque: 'Cheque / செக்', gpay: 'GPay', driver: 'Driver cash / டிரைவர் வசூல்' }
   const page = (inner: string) => `<div class="pdfdoc" style="width:794px;box-sizing:border-box;padding:26px 30px;background:#fff;color:${C.ink};font-family:var(--font-body),'Segoe UI',sans-serif;font-size:12px;line-height:1.38">${inner}</div>`
   const header = (sub: string) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:10px;border-bottom:2px solid ${C.teal}">
-    <div style="display:flex;align-items:center;gap:12px"><span style="width:26px;height:26px;border-radius:7px;background:#f5a524;display:inline-block"></span>
-      <div><div style="font-size:21px;font-weight:800;letter-spacing:-.02em">${e(s.no || '—')} · ${e(s.vehicle || '')}</div><div style="font-size:10.5px;color:${C.mute};letter-spacing:.12em;font-weight:700">CONVOY · ${sub}</div></div></div>
+    <div style="display:flex;align-items:center;gap:12px"><img src="/logo.jpg" alt="" width="38" height="48" style="border-radius:7px;display:block">
+      <div><div style="font-size:21px;font-weight:800;letter-spacing:-.02em">${e(s.no || '—')} · ${e(s.vehicle || '')}</div><div style="font-size:10.5px;color:${C.mute};letter-spacing:.04em;font-weight:700">PalaniMurugan Fleet Accounts · ${sub}</div></div></div>
     <div style="text-align:right;font-size:10.5px;color:${C.mute}">${s.settled ? `<b style="color:${C.ok}">Settled with driver</b>` : 'Open'}<br>Printed ${fmtDate(today())}</div></div>`
   const kv = (k: string, ta: string, v: string | number) => `<div style="min-width:0"><div style="font-size:9.5px;color:${C.mute};text-transform:uppercase;letter-spacing:.05em;font-weight:700">${k} <span style="${TA};text-transform:none;letter-spacing:0">${ta}</span></div><div style="font-size:12.5px;font-weight:700;margin-top:1px">${v}</div></div>`
   const row = (en: string, ta: string, v: string, st = '') => `<tr><td style="padding:3.5px 0;${st}">${en} <span style="${TA};font-size:10px;color:${C.mute}">${ta}</span></td><td style="padding:3.5px 0;${nr};${st}">${v}</td></tr>`

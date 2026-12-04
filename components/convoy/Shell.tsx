@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { migrate, sampleBook } from '@/lib/convoy/migrate'
 import { useBook } from './BookProvider'
 import { QuickFab } from './QuickEntry'
-import { B, Drawer } from './ui'
+import { B, Brand, Drawer } from './ui'
 
 const NAV: { href: string; en: string; ta: string }[] = [
   { href: '/dashboard', en: 'Overview', ta: 'மொத்த கணக்கு' },
@@ -43,8 +43,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app">
+      <div className="topbar"><Brand /></div>
       <nav className="rail" aria-label="Books" ref={nav}>
-        <div className="brand"><i /><div>Convoy<small>FLEET ACCOUNTS</small></div></div>
+        <Brand />
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} className="navbtn" aria-current={active(n.href) ? 'true' : undefined}>
             {n.en}<span className="ta">{n.ta}</span>
@@ -97,7 +98,7 @@ function Banner({ onRestore }: { onRestore: () => void }) {
       <div style={{ minWidth: 0, maxWidth: '62ch' }}>
         <b><B en="Start your book" ta="கணக்கை தொடங்கவும்" /></b>
         <div className="note">
-          <B en="Restore the backup you copied from the old Convoy page, load the five sample paper sheets, or start with an empty book." ta="பழைய காப்பை மீட்டமைக்கவும், அல்லது காலியாக தொடங்கவும்." />
+          <B en="Restore the backup you copied from the old fleet page, load the five sample paper sheets, or start with an empty book." ta="பழைய காப்பை மீட்டமைக்கவும், அல்லது காலியாக தொடங்கவும்." />
         </div>
       </div>
       <div className="actions">
@@ -139,7 +140,7 @@ function BackupPane({ onClose }: { onClose: () => void }) {
       <div className="pane">
         <h3><B en="Backup or restore" ta="காப்பு / மீட்டமை" /></h3>
         <p className="note">
-          <B en="Copy this text and keep it in WhatsApp or email. To restore — including a backup copied from the old Convoy page — paste it here and press Restore. Restore replaces everything in the book." ta="இதை நகலெடுத்து WhatsApp-ல் வைக்கவும். மீட்டமைக்க இங்கே ஒட்டி Restore அழுத்தவும்." />
+          <B en="Copy this text and keep it in WhatsApp or email. To restore — including a backup copied from the old fleet page — paste it here and press Restore. Restore replaces everything in the book." ta="இதை நகலெடுத்து WhatsApp-ல் வைக்கவும். மீட்டமைக்க இங்கே ஒட்டி Restore அழுத்தவும்." />
         </p>
         <textarea value={text} onChange={(e) => { setText(e.target.value); setArmed(false) }} aria-label="Backup text" />
         <div className="actions">

@@ -16,5 +16,7 @@ export const GET = withAuth(async (_req, auth) => {
   return NextResponse.json({
     user: { id: user._id, email: user.email, full_name: user.full_name, role: user.role },
     company: { name: company.name },
+    // Quick add can ask Claude to read text and bill photos
+    ai: !!process.env.ANTHROPIC_API_KEY,
   })
 })

@@ -145,7 +145,7 @@ export function SuggestInput({ value, onChange, source, placeholder, label, inpu
         aria-label={label}
         autoComplete="off"
         autoCorrect="off"
-        className={picked ? 'picked' : undefined}
+        className={picked ? 'picked' : inputProps?.className}
         onFocus={() => setAll(source())}
         onBlur={() => setTimeout(() => setAll(null), 120)}
         onChange={(e) => onChange(e.target.value)}
