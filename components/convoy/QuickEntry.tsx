@@ -29,31 +29,40 @@ const due = (s: Sheet, i: number) => {
   return num(l.rent) - (l.payments || []).reduce((a, p) => a + num(p.amount), 0)
 }
 
-/** Open sheet if any, else the newest sheet not yet settled, else the newest. */
-function defaultSheet(sheets: Sheet[], openId: string | null) {
+/** Open sheet if any, else the newest sheet not yet settled, else the newest. Closed sheets are never offered. */
+function defaultSheet(all: Sheet[], openId: string | null) {
+  const sheets = all.filter((s) => !s.closed)
   if (openId && sheets.some((s) => s.id === openId)) return openId
   const byNew = [...sheets].sort((a, b) => (b.from || b.to || '').localeCompare(a.from || a.to || '') || (b.created || 0) - (a.created || 0))
   return (byNew.find((s) => !s.settled) || byNew[0])?.id || ''
 }
 
+/** Opens Quick add from anywhere on the page, e.g. the Finish box's "Enter rent received". */
+export const openQuick = (type: QType) => window.dispatchEvent(new CustomEvent('pm-quick', { detail: type }))
+
 export function QuickFab({ openId }: { openId: string | null }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<QType | null>(null)
+  useEffect(() => {
+    const on = (e: Event) => setOpen((e as CustomEvent<QType>).detail || 'diesel')
+    window.addEventListener('pm-quick', on)
+    return () => window.removeEventListener('pm-quick', on)
+  }, [])
   return (
     <>
-      <button type="button" className="fab" onClick={() => setOpen(true)} aria-label="Quick add / விரைவு பதிவு">
-        <span aria-hidden="true">+</span><span className="fab-t"><B en="Quick add" ta="விரைவு பதிவு" /></span>
+      <button type="button" className="fab" onClick={() => setOpen('diesel')} aria-label="Quick add / உடனே சேர்">
+        <span aria-hidden="true">+</span><span className="fab-t"><B en="Quick add" ta="உடனே சேர்" /></span>
       </button>
-      {open && <QuickPane openId={openId} onClose={() => setOpen(false)} />}
+      {open && <QuickPane openId={openId} start={open} onClose={() => setOpen(null)} />}
     </>
   )
 }
 
-function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => void }) {
+function QuickPane({ openId, start, onClose }: { openId: string | null; start: QType; onClose: () => void }) {
   const { book, mutate, toast, session } = useBook()
   const [sheetId, setSheetId] = useState(() => defaultSheet(book.sheets, openId))
-  const [type, setType] = useState<QType>('diesel')
+  const [type, setType] = useState<QType>(start)
   const s = book.sheets.find((x) => x.id === sheetId)
-  const [f, setF] = useState<Form>(() => blank('diesel', s))
+  const [f, setF] = useState<Form>(() => blank(start, s))
   const [text, setText] = useState('')
   const [msg, setMsg] = useState<React.ReactNode>('')
   const [err, setErr] = useState<React.ReactNode>('')
@@ -116,14 +125,14 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
     setF(form)
     setErr('')
     setGlow(new Set(lit.concat(t !== type ? ['type'] : [])))
-    setMsg(lit.length ? <span className="ok">✓ <B en="Filled in · check and save" ta="நிரப்பப்பட்டது · சரிபார்த்து சேமிக்கவும்" /></span>
+    setMsg(lit.length ? <span className="ok">✓ <B en="Filled in · check and save" ta="போட்டாச்சு · செக் பண்ணி சேவ் செய்யவும்" /></span>
       : <span className="warn"><B en="Could not read that. Type the amount below." ta="புரியவில்லை. கீழே தொகை போடவும்." /></span>)
   }
   /** One entry fills the form; several become a tick list. */
   const take = (list: QFill[]) => {
     if (list.length === 1) { setFound([]); show(list[0]); return }
     setFound(list.map((q) => ({ on: !!q.amount, q })))
-    setMsg(<span className="ok">✓ <B en={`${list.length} entries found · tick and add`} ta="பதிவுகள் கிடைத்தன · சரிபார்த்து சேர்க்கவும்" /></span>)
+    setMsg(<span className="ok">✓ <B en={`${list.length} entries found · tick and add`} ta="பதிவுகள் கிடைத்தன · செக் பண்ணி சேர்க்கவும்" /></span>)
   }
 
   const fill = async () => {
@@ -224,7 +233,7 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
   const isExp = type !== 'diesel' && type !== 'advance' && type !== 'rent'
   const cat = isExp ? CATS.find((c) => c.k === type)! : null
   const rentLoads = s ? s.loads.map((l, i) => ({ l, i })).filter(({ l }) => num(l.rent)) : []
-  const sorted = [...book.sheets].sort((a, b) => (b.from || b.to || '').localeCompare(a.from || a.to || '') || (b.created || 0) - (a.created || 0))
+  const sorted = book.sheets.filter((x) => !x.closed).sort((a, b) => (b.from || b.to || '').localeCompare(a.from || a.to || '') || (b.created || 0) - (a.created || 0))
 
   return (
     <Drawer onClose={onClose} up>
@@ -244,7 +253,7 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
               aria-label="Type or speak the entry"
               autoComplete="off"
             />
-            <button type="button" className="ghost" disabled={!!busy} onClick={fill}><B en="Fill" ta="நிரப்பு" /></button>
+            <button type="button" className="ghost" disabled={!!busy} onClick={fill}><B en="Fill" ta="போடு" /></button>
           </div>
           {session.ai && (
             <>
@@ -257,10 +266,10 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
 
         <div className="f">
           <label htmlFor="qe-sheet"><B en="Trip sheet" ta="டிரிப் ஷீட்" /></label>
-          {book.sheets.length ? (
+          {sorted.length ? (
             <select id="qe-sheet" value={sheetId} onChange={(e) => { setSheetId(e.target.value); reset(type, book.sheets.find((x) => x.id === e.target.value)) }}>
               {sorted.map((x) => (
-                <option key={x.id} value={x.id}>{(x.no || '—') + ' · ' + (x.vehicle || T('No vehicle', 'வண்டி இல்லை')) + ' · ' + fmtD(x.from) + (x.settled ? ' · ' + T('Settled', 'முடிந்தது') : '')}</option>
+                <option key={x.id} value={x.id}>{(x.no || '—') + ' · ' + (x.vehicle || T('No vehicle', 'வண்டி இல்லை')) + ' · ' + fmtD(x.from) + (x.settled ? ' · ' + T('Driver settled', 'டிரைவர் செட்டில்') : '')}</option>
               ))}
             </select>
           ) : <div className="note"><B en="Make a trip sheet first." ta="முதலில் ஒரு ஷீட் உருவாக்கவும்." /></div>}
@@ -307,14 +316,14 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
               <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
             </div>
             <div className="f"><label htmlFor="qe-d"><B en="Bunk / place" ta="பங்க் / ஊர்" /></label>{textBox('qe-d', 'desc', 'dplace', undefined, 'Bunk / place')}</div>
-            <div className="f"><span className="flabel"><B en="Paid by" ta="யார் கொடுத்தார்" /></span>{byChips}</div>
+            <div className="f"><span className="flabel"><B en="Paid by" ta="யார் கொடுத்தது" /></span>{byChips}</div>
           </>
         )}
 
         {type === 'advance' && (
           <>
             <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
-            <div className="f"><span className="flabel"><B en="How given" ta="எப்படி" /></span>{chips<string>(f.advMode, QADV.map((m) => [m[0], m[0], m[1]]), (v) => set('advMode', v), 'advMode')}</div>
+            <div className="f"><span className="flabel"><B en="How given" ta="எப்படி வந்தது" /></span>{chips<string>(f.advMode, QADV.map((m) => [m[0], m[0], m[1]]), (v) => set('advMode', v), 'advMode')}</div>
             <div className="f"><label htmlFor="qe-n"><B en="Note" ta="குறிப்பு" /></label>{textBox('qe-n', 'note', 'note', undefined, 'Note')}</div>
           </>
         )}
@@ -330,16 +339,16 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
               </select>
             </div>
             <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
-            <div className="f"><span className="flabel"><B en="How received" ta="எப்படி" /></span>{chips<PayMode>(f.payMode, PMODES, (v) => set('payMode', v), 'payMode')}</div>
+            <div className="f"><span className="flabel"><B en="How received" ta="எப்படி வந்தது" /></span>{chips<PayMode>(f.payMode, PMODES, (v) => set('payMode', v), 'payMode')}</div>
             <div className="f"><label htmlFor="qe-n"><B en="Remarks" ta="குறிப்பு" /></label>{textBox('qe-n', 'note', 'pnote', T('e.g. Chq 004512, SBI', 'உதா. செக் 004512'), 'Remarks')}</div>
           </>
         ) : <div className="note warn"><B en="This sheet has no load with rent yet. Add the load on the sheet first." ta="இந்த ஷீட்டில் வாடகை லோடு இல்லை. முதலில் லோடு சேர்க்கவும்." /></div>)}
 
         {cat && (
           <>
-            <div className="f"><label htmlFor="qe-d"><B en={cat.place ? 'Location' : 'Details'} ta={cat.place ? 'இடம்' : 'விவரம்'} /></label>{textBox('qe-d', 'desc', 'c-' + cat.k, undefined, cat.place ? 'Location' : 'Details')}</div>
+            <div className="f"><label htmlFor="qe-d"><B en={cat.place ? 'Location' : 'Details'} ta={cat.place ? 'ஏற்றும் ஊர்' : 'விவரம்'} /></label>{textBox('qe-d', 'desc', 'c-' + cat.k, undefined, cat.place ? 'Location' : 'Details')}</div>
             <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
-            <div className="f"><span className="flabel"><B en="Paid by" ta="யார் கொடுத்தார்" /></span>{byChips}</div>
+            <div className="f"><span className="flabel"><B en="Paid by" ta="யார் கொடுத்தது" /></span>{byChips}</div>
           </>
         )}
 
@@ -347,8 +356,8 @@ function QuickPane({ openId, onClose }: { openId: string | null; onClose: () => 
 
         <div className="err" role="alert">{err}</div>
         <div className="row">
-          <button type="button" className="ghost" onClick={() => save(true)}><B en="Save & add another" ta="சேமித்து அடுத்தது" /></button>
-          <button type="button" className="btn" onClick={() => save(false)}><B en="Save" ta="சேமி" /></button>
+          <button type="button" className="ghost" onClick={() => save(true)}><B en="Save & add another" ta="சேவ் + அடுத்தது" /></button>
+          <button type="button" className="btn" onClick={() => save(false)}><B en="Save" ta="சேவ்" /></button>
         </div>
         </>
         )}

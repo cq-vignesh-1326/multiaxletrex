@@ -37,7 +37,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
 
   const markSettled = () => {
     mutate(() => { s.settled = true })
-    toast('Settled with driver / டிரைவருடன் முடிந்தது')
+    toast('Driver settled · now finish the sheet at the bottom / டிரைவர் கணக்கு செட்டில் ஆனது')
     onClose()
   }
 
@@ -66,7 +66,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
     <Drawer onClose={onClose}>
       <div className="pane settle">
         <div className="pane-h">
-          <h3><B en="Settle with driver" ta="டிரைவர் கணக்கு முடி" /></h3>
+          <h3><B en="Settle with driver" ta="டிரைவர் கணக்கு செட்டில்" /></h3>
           <CloseX onClick={onClose} />
         </div>
         <div className="settle-who">
@@ -82,21 +82,23 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
         {s.settled ? (
           <>
             <div className="note">
-              <span className="pill done"><B en="Settled" ta="முடிந்தது" /></span>{' '}
+              <span className="pill settled">✓ <B en="Driver settled" ta="டிரைவர் செட்டில்" /></span>{' '}
               {carried && <>
                 <B en={`Balance carried to sheet ${carried.no || carried.vehicle}.`} ta="அடுத்த ஷீட்டுக்கு மாற்றப்பட்டது." />{' '}
                 <button type="button" className="link" onClick={() => { onClose(); router.push(`/dashboard/sheets/${carried.id}`) }}><B en="Open it" ta="திற" /></button>
               </>}
             </div>
-            <button type="button" className="ghost" onClick={() => { mutate(() => { s.settled = false }); toast('Account reopened / மீண்டும் திறக்கப்பட்டது') }}>
-              <B en="Reopen the account" ta="கணக்கை மீண்டும் திற" />
-            </button>
+            {s.closed ? <span className="note"><B en="The sheet is closed. Reopen the sheet to change the driver account." ta="ஷீட் மூடியது. மாற்ற ஷீட்டை திறக்கவும்." /></span> : (
+              <button type="button" className="ghost" onClick={() => { mutate(() => { s.settled = false }); toast('Driver account reopened / டிரைவர் கணக்கு மீண்டும் திறந்தது') }}>
+                <B en="Reopen the driver account" ta="டிரைவர் கணக்கை மீண்டும் திற" />
+              </button>
+            )}
             {carried && <span className="note"><B en="The carried line on the next sheet stays; remove it there if needed." ta="அடுத்த ஷீட்டில் உள்ள வரியை தேவையானால் நீக்கவும்." /></span>}
           </>
         ) : (
           <div className="settle-acts">
             <button type="button" className="btn" onClick={markSettled}>
-              {v > 0 ? <B en={`Paid ${inr(v)} · mark settled`} ta="கொடுத்தாச்சு" /> : v < 0 ? <B en={`Got ${inr(-v)} back · mark settled`} ta="வாங்கியாச்சு" /> : <B en="Mark settled" ta="முடிந்தது" />}
+              {v > 0 ? <B en={`Paid ${inr(v)} · mark settled`} ta="கொடுத்தாச்சு · செட்டில்" /> : v < 0 ? <B en={`Got ${inr(-v)} back · mark settled`} ta="திரும்ப வந்தாச்சு · செட்டில்" /> : <B en="Mark settled" ta="செட்டில்" />}
             </button>
             {v !== 0 && (
               <button type="button" className="ghost" onClick={carry}>
@@ -107,7 +109,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
         )}
         <div className="settle-acts">
           <button type="button" className="ghost" onClick={whatsapp}><B en="Send on WhatsApp" ta="WhatsApp அனுப்பு" /></button>
-          <button type="button" className="ghost" onClick={onCopy}><B en="Copy summary" ta="நகலெடு" /></button>
+          <button type="button" className="ghost" onClick={onCopy}><B en="Copy summary" ta="காப்பி" /></button>
         </div>
       </div>
     </Drawer>

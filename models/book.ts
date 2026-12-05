@@ -29,6 +29,9 @@ const sheetSchema = new Schema(
     advances: [advanceSchema],
     settled: { type: Boolean, default: false },
     carriedTo: S,
+    closed: { type: Boolean, default: false },
+    closedAt: S,
+    checks: new Schema({ rentbill: Boolean, diesel: Boolean, toll: Boolean, receipts: Boolean, driver: Boolean, paper: Boolean }, { _id: false }),
     created: Number,
   },
   { timestamps: true }

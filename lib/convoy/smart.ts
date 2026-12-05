@@ -74,10 +74,10 @@ export function nextOpenSheet(s: Sheet, sheets: Sheet[]) {
 }
 
 // ---------- needs attention ----------
-export type WarnKind = 'mileage' | 'startKm' | 'endKm' | 'kmGap' | 'rent' | 'dupDiesel' | 'driver'
+export type WarnKind = 'mileage' | 'startKm' | 'endKm' | 'kmGap' | 'rent' | 'dupDiesel' | 'driver' | 'ready'
 export interface Warn {
   kind: WarnKind
-  lvl: 'red' | 'orange'
+  lvl: 'red' | 'orange' | 'blue'
   en: string
   ta: string
   detail: string
@@ -92,7 +92,8 @@ export interface Warn {
 export function warnings(sheets: Sheet[]): Warn[] {
   const out: Warn[] = []
   const add = (s: Sheet, w: Omit<Warn, 'sheetId' | 'vehicle' | 'no' | 'days' | 'amount'> & { days?: number; amount?: number }) =>
-    out.push({ days: 0, amount: 0, ...w, sheetId: s.id, vehicle: s.vehicle, no: s.no })
+    // closed sheets are finished: no warnings for them
+    s.closed || out.push({ days: 0, amount: 0, ...w, sheetId: s.id, vehicle: s.vehicle, no: s.no })
   const calcs = new Map(sheets.map((s) => [s.id, calc(s)]))
 
   // per truck: mileage and km continuity
@@ -106,7 +107,7 @@ export function warnings(sheets: Sheet[]): Warn[] {
         const m = calcs.get(s.id)!.mileage
         if (m < avg * 0.88) {
           add(s, { kind: 'mileage', lvl: 'red', en: `Low mileage ${m.toFixed(2)} km/L`, ta: 'மைலேஜ் குறைவு',
-            detail: T(`This truck usually gives ${avg.toFixed(2)} km/L. Check the diesel entries.`, 'டீசல் பதிவுகளை சரிபார்க்கவும்') })
+            detail: T(`This truck usually gives ${avg.toFixed(2)} km/L. Check the diesel entries.`, 'டீசல் கணக்கை செக் செய்யவும்') })
         }
       })
     }
@@ -126,6 +127,10 @@ export function warnings(sheets: Sheet[]): Warn[] {
 
   sheets.forEach((s) => {
     const r = calcs.get(s.id)!
+    if (s.settled && !r.pending && !s.closed) {
+      add(s, { kind: 'ready', lvl: 'blue', en: 'Ready to close', ta: 'மூட ரெடி',
+        detail: T('Driver settled and all rent received · open the sheet and finish it at the bottom', 'ஷீட்டை திறந்து கீழே முடிக்கவும்') })
+    }
     if (num(s.startKm) && num(s.endKm) && num(s.endKm) < num(s.startKm)) {
       add(s, { kind: 'endKm', lvl: 'red', en: 'End km wrong', ta: 'முடிவு கி.மீ தவறு',
         detail: T(`End ${nf(num(s.endKm))} is less than start ${nf(num(s.startKm))}`, 'முடிவு கி.மீ ஆரம்பத்தை விட குறைவு') })
@@ -148,7 +153,7 @@ export function warnings(sheets: Sheet[]): Warn[] {
       if (!num(d.amount) || !d.date) continue
       const k = d.date + '|' + num(d.amount)
       if (seen.has(k)) {
-        add(s, { kind: 'dupDiesel', lvl: 'orange', en: 'Same diesel entered twice?', ta: 'ஒரே டீசல் இரண்டு முறை?',
+        add(s, { kind: 'dupDiesel', lvl: 'orange', en: 'Same diesel entered twice?', ta: 'ஒரே டீசல் இரண்டு தடவை போட்டாச்சா?',
           detail: T(`${d.date.split('-').reverse().join('/')} · ${inr(num(d.amount))}`, 'தேதி, தொகை ஒன்றே') })
         break
       }
@@ -164,7 +169,8 @@ export function warnings(sheets: Sheet[]): Warn[] {
     }
   })
 
-  return out.sort((a, b) => (a.lvl === b.lvl ? b.days - a.days : a.lvl === 'red' ? -1 : 1))
+  const rank = { red: 0, orange: 1, blue: 2 }
+  return out.sort((a, b) => rank[a.lvl] - rank[b.lvl] || b.days - a.days)
 }
 
 // ---------- quick add: the built-in text reader ----------
@@ -193,7 +199,7 @@ const KW: [QType, string[]][] = [
   ['workshop', ['workshop', 'puncture', 'tyre', 'tire', 'repair', 'mechanic', 'பட்டறை', 'பஞ்சர்']],
   ['other', ['other', 'இதர']],
 ]
-const DRIVER = ['driver', 'cash', 'டிரைவர்', 'கேஷ்', 'ரொக்கம்']
+const DRIVER = ['driver', 'cash', 'டிரைவர்', 'கேஷ்', 'கேஷ்']
 const OFFICE = ['office', 'card', 'fastag', 'ஆபிஸ்', 'கார்டு']
 const UNIT = /^(l|ltr|ltrs|lit|litre|litres|liter|liters|லிட்டர்|லி)$/
 const FILLER = new Set(['rs', 'rs.', '₹', 'inr', 'paid', 'by', 'at', 'in', 'to', 'for', 'the', 'and', 'bata', 'extra', 'check', 'post', 'today', 'yesterday', 'இன்று', 'நேற்று', 'gpay', 'ஜிபே', 'bank', 'neft', 'imps', 'transfer', 'cheque', 'chq', 'செக்', 'account', 'received'])

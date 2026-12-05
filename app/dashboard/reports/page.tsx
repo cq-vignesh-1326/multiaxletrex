@@ -9,9 +9,9 @@ import { B, Head, MonthSelect, useMonth } from '@/components/convoy/ui'
 type Opt<K extends string> = [K, string, string]
 const RP_BY: Opt<RepBy>[] = [['vehicle', 'Vehicle', 'வண்டி'], ['driver', 'Driver', 'டிரைவர்'], ['month', 'Month', 'மாதம்']]
 const RP_SORT: Opt<RepKey>[] = [
-  ['bal', 'Balance', 'மீதி'], ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', '1 கி.மீ. மீதி'], ['mileage', 'Mileage km/L', 'மைலேஜ்'],
-  ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['diesel', 'Diesel', 'டீசல்'], ['toll', 'Toll', 'பாலம்'], ['pending', 'Rent due', 'வர வேண்டியது'],
-  ['n', 'Trips', 'டிரிப்'], ['km', 'Distance km', 'கி.மீ'], ['perDay', '₹ per day', 'நாள் மீதி'],
+  ['bal', 'Balance', 'மீதி'], ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு மீதி'], ['mileage', 'Mileage km/L', 'மைலேஜ்'],
+  ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['diesel', 'Diesel', 'டீசல்'], ['toll', 'Toll', 'பாலம்'], ['pending', 'Rent due', 'வாடகை பாக்கி'],
+  ['n', 'Trips', 'டிரிப்'], ['km', 'Distance km', 'கி.மீ'], ['perDay', '₹ per day', 'ஒரு நாளுக்கு மீதி'],
 ]
 const COST: [keyof RepGroup, string, string, string][] = [
   ['diesel', 'Diesel', 'டீசல்', '--c1'], ['toll', 'Toll', 'பாலம்', '--c2'], ['comm', 'Commission', 'கமிஷன்', '--c3'],
@@ -19,8 +19,8 @@ const COST: [keyof RepGroup, string, string, string][] = [
 ]
 const CMP_ROWS: Opt<RepKey | 'bata' | 'rto'>[] = [
   ['n', 'Trips', 'டிரிப்'], ['km', 'Distance', 'தூரம்'], ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['bal', 'Balance', 'மீதி'],
-  ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', '1 கி.மீ. மீதி'], ['mileage', 'Mileage', 'மைலேஜ்'], ['diesel', 'Diesel', 'டீசல்'],
-  ['toll', 'Toll', 'பாலம்'], ['bata', 'Bata', 'படி'], ['rto', 'RTO / PC / naka', 'ஆர்.டி.ஓ'], ['pending', 'Rent due', 'பாக்கி'], ['perDay', '₹ per day', 'நாள் மீதி'],
+  ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு மீதி'], ['mileage', 'Mileage', 'மைலேஜ்'], ['diesel', 'Diesel', 'டீசல்'],
+  ['toll', 'Toll', 'பாலம்'], ['bata', 'Bata', 'படி'], ['rto', 'RTO / PC / naka', 'ஆர்.டி.ஓ'], ['pending', 'Rent due', 'பாக்கி'], ['perDay', '₹ per day', 'ஒரு நாளுக்கு மீதி'],
 ]
 const LOWER_BETTER = new Set<string>(['exp', 'diesel', 'toll', 'pending', 'comm', 'bata', 'rto', 'other'])
 const T_ = (o?: Opt<string>) => (o ? `${o[1]} / ${o[2]}` : '')
@@ -86,14 +86,14 @@ export default function ReportsPage() {
 
   return (
     <>
-      <Head title={<B en="Reports" ta="அறிக்கை" />} sub={<>{G.length} {T_(byOpt)} · {list.length} <B en="trip sheets" ta="ஷீட்கள்" /> · {monthName}</>} />
+      <Head title={<B en="Reports" ta="ரிப்போர்ட்" />} sub={<>{G.length} {T_(byOpt)} · {list.length} <B en="trip sheets" ta="ஷீட்கள்" /> · {monthName}</>} />
       <div className="rp-ctl">
         <div className="seg" role="group" aria-label="Group by">
           {RP_BY.map((o) => (
             <button type="button" key={o[0]} className={by === o[0] ? 'on' : ''} onClick={() => { setBy(o[0]); setAb({ a: '', b: '' }) }}><B en={o[1]} ta={o[2]} /></button>
           ))}
         </div>
-        <label className="note" htmlFor="rp-sort"><B en="Sort by" ta="வரிசை" /></label>
+        <label className="note" htmlFor="rp-sort"><B en="Sort by" ta="வரிசைப்படுத்து" /></label>
         <select id="rp-sort" value={sort} onChange={(e) => setSort(e.target.value as RepKey)}>
           {RP_SORT.map((o) => <option key={o[0]} value={o[0]}>{T_(o)}</option>)}
         </select>
@@ -112,7 +112,7 @@ export default function ReportsPage() {
               <div className="hl-b">
                 <span className="lbl"><B en={en} ta={ta} /></span>
                 <b>{g ? g.label : '—'}</b>
-                <span className={`num ${k === 'pending' ? 'warn' : 'ok'}`}>{g ? repFmt(k, val(g, k)) : <B en="Not enough data" ta="தரவு போதவில்லை" />}</span>
+                <span className={`num ${k === 'pending' ? 'warn' : 'ok'}`}>{g ? repFmt(k, val(g, k)) : <B en="Not enough data" ta="போதுமான விவரம் இல்லை" />}</span>
               </div>
             </div>
           )
@@ -198,7 +198,7 @@ export default function ReportsPage() {
       </section>
 
       <section className="panel">
-        <h2><B en="Full table" ta="முழு அட்டவணை" /> <button type="button" className="link" style={{ marginLeft: 'auto' }} onClick={() => setTable(!table)}>{table ? <B en="Hide" ta="மறை" /> : <B en="Show" ta="காட்டு" />}</button></h2>
+        <h2><B en="Full table" ta="முழு டேபிள்" /> <button type="button" className="link" style={{ marginLeft: 'auto' }} onClick={() => setTable(!table)}>{table ? <B en="Hide" ta="மறை" /> : <B en="Show" ta="காட்டு" />}</button></h2>
         {table && (
           <div className="tblwrap">
             <table>

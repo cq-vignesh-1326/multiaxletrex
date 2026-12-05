@@ -24,8 +24,8 @@ export const OTHER_CATS = CATS.slice(1)
 
 export const ADV_MODES: [string, string][] = [
   ['GPay', 'ஜிபே'],
-  ['Cash', 'ரொக்கம்'],
-  ['Bank transfer', 'வங்கி'],
+  ['Cash', 'கேஷ்'],
+  ['Bank transfer', 'பேங்க்'],
   ['Diesel card', 'டீசல் கார்டு'],
   // balance moved from an earlier sheet at settlement; may be negative
   ['Carried balance', 'முந்தைய பாக்கி'],
@@ -42,5 +42,5 @@ export const LEDGER_TYPES: Record<LedgerType, [string, string]> = {
   salary: ['Salary due', 'சம்பளம்'],
   paid: ['Paid to driver', 'கொடுத்தது'],
   returned: ['Driver returned money', 'திரும்ப வந்தது'],
-  adj: ['Adjustment (+ owe driver / − driver owes)', 'சரிசெய்தல்'],
+  adj: ['Adjustment (+ owe driver / − driver owes)', 'அட்ஜஸ்ட்மென்ட்'],
 }

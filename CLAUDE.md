@@ -31,7 +31,7 @@ npm run lint
 - **Validation** (`lib/validators.ts`): numeric fields arrive as typed text and are normalised to `number | null`;
   the client tolerates both (`num()` in `lib/convoy/format.ts`).
 - **Domain logic** lives in `lib/convoy/` and is pure: `calc.ts` (sheet totals, driver settlement, report groups,
-  sheet numbering `<last 4 digits of reg>_<nnn>`), `migrate.ts` (imports old artifact backups, sample data),
+  sheet numbering `<last 4 digits of reg>_<nnn>`; `calc()` is cached per sheet and cleared on every `mutate`), `finish.ts` (App/Office check, status, empty sheets), `migrate.ts` (imports old artifact backups, sample data),
   `pdf.ts`, `constants.ts` (expense heads, payment modes).
 - **Auth:** JWT in the http-only `authToken` cookie (`lib/auth.ts`). `withAuth(handler, { ownerOnly })` in
   `lib/middleware.ts` passes the token payload `{ userId, email, role, companyId }`. Roles: `owner`, `staff`.
@@ -47,6 +47,10 @@ npm run lint
 - Rent payments are recorded per load; cash the driver collects (`mode: 'driver'`) counts toward his advance.
 - Driver settlement = what the driver paid from trip cash − (advances + rent he collected). Positive → pay driver.
 - Expense lines have `by: 'driver' | 'office'`; only driver-paid lines enter the driver account.
+- Settle (driver account, `settled`) and Close (`closed`, `closedAt`) are separate. Close needs the App check
+  (`lib/convoy/finish.ts`) and all six Office check ticks (`checks`); a closed sheet is locked until Reopen.
+- Theme is per device (`localStorage['pm-theme']`: light | dark | auto), Light by default; set in `app/layout.tsx` before paint.
+- Untouched sheets (`isEmptySheet`) are removed when left, and on load if older than 12 hours.
 
 ## Layout
 

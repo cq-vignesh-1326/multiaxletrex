@@ -52,6 +52,9 @@ export const SheetDocSchema = z.object({
   advances: z.array(AdvanceSchema).max(200).default([]),
   settled: z.boolean().catch(false),
   carriedTo: str(40),
+  closed: z.boolean().catch(false),
+  closedAt: str(10),
+  checks: z.record(z.string().max(20), z.boolean()).refine((o) => Object.keys(o).length <= 20).catch({}),
   created: z.number().optional(),
 })
 

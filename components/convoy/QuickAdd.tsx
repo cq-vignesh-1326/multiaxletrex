@@ -47,7 +47,7 @@ export function QuickAdd({ kind, onClose, onAdded }: { kind: QuickKind; onClose:
           </>
         )}
         <div className="err" role="alert">{err}</div>
-        <div className="row"><CancelBtn onClick={onClose} /><button className="btn" type="submit"><B en="Save" ta="சேமி" /></button></div>
+        <div className="row"><CancelBtn onClick={onClose} /><button className="btn" type="submit"><B en="Save" ta="சேவ்" /></button></div>
       </form>
     </Drawer>
   )

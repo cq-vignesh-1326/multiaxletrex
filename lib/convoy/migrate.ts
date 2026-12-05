@@ -16,6 +16,9 @@ export function fullSheet(o: Loose): Sheet {
   s.loads = (o.loads || []).map((l: Loose) => ({ payments: [], ...l }))
   s.advances = o.advances || []
   s.settled = !!o.settled
+  s.closed = !!o.closed
+  s.closedAt = o.closedAt || ''
+  s.checks = o.checks && typeof o.checks === 'object' ? { ...o.checks } : {}
   return s
 }
 

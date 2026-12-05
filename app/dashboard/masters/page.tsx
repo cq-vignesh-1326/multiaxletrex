@@ -5,7 +5,7 @@ import { T } from '@/lib/convoy/format'
 import type { Book } from '@/lib/convoy/types'
 import { useBook } from '@/components/convoy/BookProvider'
 import { QuickAdd, type QuickKind } from '@/components/convoy/QuickAdd'
-import { B, Head } from '@/components/convoy/ui'
+import { B, Head, ThemeSwitch } from '@/components/convoy/ui'
 
 const uses = (book: Book, kind: 'vehicle' | 'person', val: string) =>
   kind === 'vehicle'
@@ -60,7 +60,7 @@ export default function MastersPage() {
         <section className="panel">
           <h2><B en="Drivers and cleaners" ta="டிரைவர் / கிளீனர்" /> <span className="meta">{book.people.length}</span></h2>
           <div className="mlist">
-            <div className="mrow mh"><span><B en="Name" ta="பெயர்" /></span><span><B en="Phone" ta="போன்" /></span><span><B en="Role" ta="பணி" /></span><span /></div>
+            <div className="mrow mh"><span><B en="Name" ta="பெயர்" /></span><span><B en="Phone" ta="போன்" /></span><span><B en="Role" ta="வேலை" /></span><span /></div>
             {book.people.length ? book.people.map((p, i) => (
               <div className="mrow" key={`${p.id}:${p.name}:${p.phone}`}>
                 <input defaultValue={p.name} aria-label="Name" onBlur={(e) => commit('people', i, 'name', e.target)} />
@@ -96,6 +96,11 @@ export default function MastersPage() {
       </div>
       <div className="err" role="alert">{err}</div>
       {session.user.role === 'owner' && <OfficeUsers />}
+      {/* phones have no side menu, so the theme switch lives here */}
+      <section className="panel theme-card">
+        <h2><span><B en="Theme" ta="ஸ்கிரீன் கலர்" /></span></h2>
+        <div style={{ padding: '14px 16px' }}><ThemeSwitch /></div>
+      </section>
       {quick && <QuickAdd kind={quick} onClose={() => setQuick(null)} />}
     </>
   )
@@ -138,7 +143,7 @@ function OfficeUsers() {
       <h2><B en="Office logins" ta="ஆபிஸ் உள்நுழைவு" /> <span className="meta">{users.length}</span></h2>
       <div className="tblwrap">
         <table>
-          <thead><tr><th>Name<span className="ta">பெயர்</span></th><th>Email</th><th>Role<span className="ta">பணி</span></th></tr></thead>
+          <thead><tr><th>Name<span className="ta">பெயர்</span></th><th>Email</th><th>Role<span className="ta">வேலை</span></th></tr></thead>
           <tbody>{users.map((u) => <tr key={u._id}><td>{u.full_name}</td><td>{u.email}</td><td>{u.role === 'owner' ? 'Owner' : 'Office staff'}</td></tr>)}</tbody>
         </table>
       </div>

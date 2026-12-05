@@ -70,6 +70,12 @@ export interface Sheet {
   settled: boolean
   /** id of the sheet this sheet's driver balance was carried to */
   carriedTo?: string
+  /** Finish box: sheet closed and locked (both checks complete) */
+  closed?: boolean
+  /** date closed, YYYY-MM-DD */
+  closedAt?: string
+  /** Office check ticks: rentbill, diesel, toll, receipts, driver, paper */
+  checks?: Record<string, boolean>
   created: number
 }
 

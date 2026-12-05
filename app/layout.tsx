@@ -20,7 +20,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable} ${mono.variable} ${tamil.variable}`}>
+    <html lang="en" className={`${body.variable} ${display.variable} ${mono.variable} ${tamil.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Light unless this device chose Dark or Auto; set before the first paint so the screen never flashes */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('pm-theme');document.documentElement.dataset.theme=t==='dark'||t==='auto'?t:'light'}catch(e){document.documentElement.dataset.theme='light'}" }} />
+      </head>
       <body>{children}</body>
     </html>
   )

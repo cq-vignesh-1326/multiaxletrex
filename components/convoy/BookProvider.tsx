@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { bumpCalc } from '@/lib/convoy/calc'
+import { isEmptySheet } from '@/lib/convoy/finish'
 import { fullSheet } from '@/lib/convoy/migrate'
 import { COLS, type Book, type Col } from '@/lib/convoy/types'
 
@@ -131,13 +133,18 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     }
   }, [dirty, router])
 
+  const flushRef = useRef(flush)
+  flushRef.current = flush
+
   const schedule = useCallback(() => {
     clearTimeout(timer.current)
     timer.current = setTimeout(flush, 700)
   }, [flush])
 
   const mutate = useCallback((fn: (b: Book) => void) => {
+    bumpCalc()
     fn(bookRef.current)
+    bumpCalc()
     setVersion((v) => v + 1)
     schedule()
   }, [schedule])
@@ -156,12 +163,22 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     bookRef.current = b
     synced.current = {}
     COLS.forEach((c) => (b[c] as { id: string }[]).forEach((it) => { synced.current[c + '/' + it.id] = stable(it) }))
+    // untouched sheets older than 12 hours are dropped (a sheet just started on another device is kept)
+    const old = Date.now() - 12 * 36e5
+    const stale = b.sheets.filter((s) => isEmptySheet(s) && (s.created || 0) < old && !location.pathname.includes(s.id))
+    if (stale.length && data.started) {
+      b.sheets = b.sheets.filter((s) => !stale.includes(s))
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => flushRef.current(), 700)
+    }
+    bumpCalc()
     setMode(data.started ? 'shared' : 'pending')
     setVersion((v) => v + 1)
   }, [router])
 
   const replaceAll = useCallback(async (b: Book) => {
     bookRef.current = b
+    bumpCalc()
     setVersion((v) => v + 1)
     await fetch('/api/book/start', { method: 'POST' })
     setMode('shared')

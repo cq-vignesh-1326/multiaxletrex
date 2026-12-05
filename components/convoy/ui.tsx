@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Image from 'next/image'
-import { monthOf } from '@/lib/convoy/calc'
+import { calc, monthOf, type SheetCalc } from '@/lib/convoy/calc'
+import { statusOf } from '@/lib/convoy/finish'
 import { inr, monLbl, T } from '@/lib/convoy/format'
 import type { Sheet } from '@/lib/convoy/types'
 import { useBook } from './BookProvider'
@@ -29,10 +30,57 @@ export function Head({ title, sub, children }: { title: React.ReactNode; sub: Re
   )
 }
 
-export function SettleText({ v }: { v: number }) {
-  if (v > 0) return <span className="pill ok"><B en="Pay driver" ta="டிரைவருக்கு கொடு" /> {inr(v)}</span>
-  if (v < 0) return <span className="pill warn"><B en="Driver returns" ta="திருப்பி தரணும்" /> {inr(-v)}</span>
-  return <span className="pill mute"><B en="Even" ta="சரி" /></span>
+/** Sheet status: orange until the driver is settled, green when settled, dark green when closed. */
+export function StatusPill({ s, r = calc(s), short }: { s: Sheet; r?: SheetCalc; short?: boolean }) {
+  const k = statusOf(s, r)
+  if (k === 'closed') return <span className="pill closed">✓ <B en="Closed" ta="மூடியது" /></span>
+  if (k === 'settled') return <span className="pill settled">✓ <B en="Driver settled" ta="டிரைவர் செட்டில்" /></span>
+  if (k === 'pay') return <span className="pill warn"><B en="Pay driver" ta="டிரைவருக்கு கொடு" /> {inr(r.settle)}</span>
+  if (k === 'returns') return <span className="pill warn">{short ? <B en="Returns" ta="டிரைவர் திருப்பி தரணும்" /> : <B en="Driver returns" ta="டிரைவர் திருப்பி தரணும்" />} {inr(-r.settle)}</span>
+  return <span className="pill warn"><B en="Not settled" ta="செட்டில் ஆகவில்லை" /></span>
+}
+
+/** True while the media query matches (false on the server). */
+export function useMedia(q: string) {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia(q); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
+    () => window.matchMedia(q).matches,
+    () => false,
+  )
+}
+
+// ---------- theme: light by default on every device; the choice is kept per device ----------
+type Theme = 'light' | 'dark' | 'auto'
+export function ThemeSwitch() {
+  const [t, setT] = useState<Theme>('light')
+  useEffect(() => { const d = document.documentElement.dataset.theme; if (d === 'dark' || d === 'auto') setT(d) }, [])
+  const pick = (v: Theme) => {
+    setT(v)
+    document.documentElement.dataset.theme = v
+    try { localStorage.setItem('pm-theme', v) } catch { /* private mode */ }
+  }
+  const opts: [Theme, string, string][] = [['light', 'Light', 'லைட்'], ['dark', 'Dark', 'டார்க்'], ['auto', 'Auto', 'போன் படி']]
+  return (
+    <div className="theme" role="group" aria-label="Theme / ஸ்கிரீன் கலர்">
+      {opts.map(([v, en, ta]) => (
+        <button key={v} type="button" className={t === v ? 'on' : ''} aria-pressed={t === v} onClick={() => pick(v)}>{en}<span className="ta">{ta}</span></button>
+      ))}
+    </div>
+  )
+}
+
+/** Small centred message box. */
+export function Modal({ onClose, children, label }: { onClose: () => void; children: React.ReactNode; label: string }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', k)
+    return () => document.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+    </div>
+  )
 }
 // ---------- section look: coloured badge with a white line icon ----------
 const ICONS = {
@@ -45,6 +93,8 @@ const ICONS = {
   calc: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11.5h.01M12 11.5h.01M16 11.5h.01M8 15.5h.01M12 15.5h.01M16 15.5v2.5" /></>,
   warn: <path d="M12 3 2 20h20zM12 10v4.5M12 17.5h.01" />,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
 }
 export type IconName = keyof typeof ICONS
 export const Icon = ({ name }: { name: IconName }) => (
@@ -65,7 +115,6 @@ export function SecHead({ icon, en, ta, meta, metaId }: { icon: IconName; en: Re
 /** Vehicle number drawn as a yellow commercial number plate. */
 export const Plate = ({ reg }: { reg: string }) => <span className="plate">{reg}</span>
 
-export const SettledPill = () => <span className="pill done"><B en="Settled" ta="முடிந்தது" /></span>
 
 // ---------- month filter shared by overview, sheets and reports ----------
 export function useMonth() {

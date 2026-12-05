@@ -44,7 +44,7 @@ export function blankSheet(): Sheet {
     startKm: '', endKm: '', totalKm: '', commPct: 5, bataPct: 10,
     loads: [blankLoad()],
     commBy: 'driver', loadBy: 'driver', unloadBy: 'driver',
-    lines: emptyLines(), cleanerBata: '', driverExtra: '', advances: [], settled: false, created: Date.now(),
+    lines: emptyLines(), cleanerBata: '', driverExtra: '', advances: [], settled: false, closed: false, closedAt: '', checks: {}, created: Date.now(),
   }
 }
 
@@ -54,7 +54,19 @@ export const blankLoad = () => ({
 
 const pct = (v: unknown, dflt: number) => (v == null || v === '' ? dflt : num(v))
 
+// Totals are worked out once per sheet and reused until the book changes (BookProvider bumps on every edit).
+let gen = 0
+const cache = new WeakMap<Sheet, { g: number; r: SheetCalc }>()
+export const bumpCalc = () => { gen++ }
 export function calc(s: Sheet): SheetCalc {
+  const c = cache.get(s)
+  if (c && c.g === gen) return c.r
+  const r = calcSheet(s)
+  cache.set(s, { g: gen, r })
+  return r
+}
+
+function calcSheet(s: Sheet): SheetCalc {
   const rent = s.loads.reduce((a, l) => a + num(l.rent), 0)
   const commPct = pct(s.commPct, 5)
   const comm = s.loads.reduce((a, l) => a + Math.round((num(l.rent) * commPct) / 100), 0)
@@ -86,7 +98,7 @@ export function calc(s: Sheet): SheetCalc {
   if (s.loadBy === 'driver' && loading) d.push(['Loading', 'ஏற்றுக்கூலி', loading])
   if (s.unloadBy === 'driver' && unloading) d.push(['Unloading', 'இறக்குக்கூலி', unloading])
   OTHER_CATS.forEach((c) => { if (catDriver[c.k]) d.push([c.en, c.ta, catDriver[c.k]]) })
-  if (num(s.driverExtra)) d.push(['Extra to driver', 'கூடுதல்', num(s.driverExtra)])
+  if (num(s.driverExtra)) d.push(['Extra to driver', 'டிரைவருக்கு கூடுதல்', num(s.driverExtra)])
   const driverSpent = d.reduce((a, x) => a + x[2], 0)
 
   const pays = s.loads.flatMap((l) => l.payments || [])
