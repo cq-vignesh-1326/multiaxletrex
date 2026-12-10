@@ -49,7 +49,7 @@ export function blankSheet(): Sheet {
 }
 
 export const blankLoad = () => ({
-  date: '', from: '', to: '', goods: '', ton: '', perTon: '', rent: '', comm: '', loading: '', unloading: '', payments: [],
+  date: '', from: '', to: '', party: '', goods: '', ton: '', perTon: '', rent: '', comm: '', loading: '', unloading: '', payments: [],
 })
 
 const pct = (v: unknown, dflt: number) => (v == null || v === '' ? dflt : num(v))
@@ -136,7 +136,9 @@ export function nextNo(reg: string, exceptId: string | null, pool: Sheet[]) {
 }
 
 // ---------- reports ----------
-export type RepBy = 'vehicle' | 'driver' | 'month'
+export type RepBy = 'vehicle' | 'driver' | 'month' | 'route'
+/** First place → last drop, e.g. "Salem → Chennai" */
+export const routeOf = (s: Sheet) => (s.loads.length ? [s.loads[0].from, s.loads[s.loads.length - 1].to].filter(Boolean).join(' → ') : '') || '—'
 export interface RepGroup {
   k: string
   label: string
@@ -150,7 +152,7 @@ export type RepKey = 'bal' | 'margin' | 'perKm' | 'mileage' | 'rent' | 'exp' | '
 export function repGroups(list: Sheet[], by: RepBy): RepGroup[] {
   const map: Record<string, RepGroup> = {}
   list.forEach((s) => {
-    const k = by === 'vehicle' ? s.vehicle || '—' : by === 'driver' ? s.driver || '—' : monthOf(s)
+    const k = by === 'vehicle' ? s.vehicle || '—' : by === 'driver' ? s.driver || '—' : by === 'route' ? routeOf(s) : monthOf(s)
     const r = calc(s)
     const g = (map[k] ||= {
       k, label: k, n: 0, km: 0, lk: 0, l: 0, rent: 0, diesel: 0, toll: 0, comm: 0, bata: 0, rto: 0, other: 0,
@@ -174,7 +176,7 @@ export function repGroups(list: Sheet[], by: RepBy): RepGroup[] {
 
 // ---------- typing suggestions from every sheet (most used first) ----------
 const PAPER = /paper sheet|பேப்பர்|^FASTag$|Rest of the fills|RTO & PC total/i
-export type SugKey = 'place' | 'goods' | 'dplace' | 'note' | 'pnote' | `c-${CatKey}`
+export type SugKey = 'place' | 'party' | 'goods' | 'dplace' | 'note' | 'pnote' | `c-${CatKey}`
 
 export function suggestions(sheets: Sheet[]): Record<string, string[]> {
   const bag: Record<string, Record<string, { v: string; n: number; t: string }>> = {}
@@ -190,7 +192,7 @@ export function suggestions(sheets: Sheet[]): Record<string, string[]> {
   sheets.forEach((s) => {
     const w = s.from || s.to || ''
     s.loads.forEach((l) => {
-      add('place', l.from, w); add('place', l.to, w); add('goods', l.goods, w)
+      add('place', l.from, w); add('place', l.to, w); add('goods', l.goods, w); add('party', l.party, w)
       ;(l.payments || []).forEach((p) => add('pnote', p.note, w))
     })
     ;(s.lines.diesel || []).forEach((x) => add('dplace', x.desc, w))

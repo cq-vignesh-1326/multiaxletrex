@@ -1,13 +1,37 @@
 'use client'
 
-import { useState } from 'react'
-import { repGroups, type RepBy, type RepGroup, type RepKey } from '@/lib/convoy/calc'
-import { inr, nf } from '@/lib/convoy/format'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { truckCosts } from '@/lib/convoy/accounts'
+import { calc, monthOf, repGroups, type RepBy, type RepGroup, type RepKey } from '@/lib/convoy/calc'
+import { isEmptySheet } from '@/lib/convoy/finish'
+import { avgMileage } from '@/lib/convoy/fleet'
+import { fmtD, inr, MON, monLbl, nf, today } from '@/lib/convoy/format'
+import { partyKey, partyLoads } from '@/lib/convoy/parties'
+import { downloadTablePdf } from '@/lib/convoy/pdf'
+import { settingsOf } from '@/lib/convoy/settings'
+import type { Book, Sheet } from '@/lib/convoy/types'
+import { download, xlsx, type Cell } from '@/lib/convoy/xlsx'
 import { useBook } from '@/components/convoy/BookProvider'
-import { B, Head, MonthSelect, useMonth } from '@/components/convoy/ui'
+import { DateInput } from '@/components/convoy/inputs'
+import { B, Head, Plate } from '@/components/convoy/ui'
+
+type Tab = RepBy | 'party' | 'diesel'
+const TABS: [Tab, string, string][] = [
+  ['vehicle', 'By truck', 'வண்டி வாரியாக'], ['month', 'By month', 'மாதம் வாரியாக'], ['route', 'By route', 'வழி வாரியாக'],
+  ['party', 'By party', 'பார்ட்டி வாரியாக'], ['driver', 'By driver', 'டிரைவர் வாரியாக'], ['diesel', 'Diesel and mileage', 'டீசல் / மைலேஜ்'],
+]
+const dateOf = (s: Sheet) => s.from || s.to || ''
+const ymShift = (d: number) => { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() + d); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}` }
+const PRESETS: [string, string, () => [string, string]][] = [
+  ['This month', 'இந்த மாதம்', () => [ymShift(0) + '-01', '']],
+  ['Last 3 months', '3 மாதம்', () => [ymShift(-2) + '-01', '']],
+  ['This year', 'இந்த வருடம்', () => [today().slice(0, 4) + '-01-01', '']],
+  ['All', 'எல்லாம்', () => ['', '']],
+]
 
 type Opt<K extends string> = [K, string, string]
-const RP_BY: Opt<RepBy>[] = [['vehicle', 'Vehicle', 'வண்டி'], ['driver', 'Driver', 'டிரைவர்'], ['month', 'Month', 'மாதம்']]
+const RP_BY: Opt<RepBy>[] = [['vehicle', 'Truck', 'வண்டி'], ['driver', 'Driver', 'டிரைவர்'], ['month', 'Month', 'மாதம்'], ['route', 'Route', 'வழி']]
 const RP_SORT: Opt<RepKey>[] = [
   ['bal', 'Balance', 'மீதி'], ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு மீதி'], ['mileage', 'Mileage km/L', 'மைலேஜ்'],
   ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['diesel', 'Diesel', 'டீசல்'], ['toll', 'Toll', 'பாலம்'], ['pending', 'Rent due', 'வாடகை பாக்கி'],
@@ -49,20 +73,199 @@ function CostBar({ g }: { g: RepGroup }) {
 
 export default function ReportsPage() {
   const { book } = useBook()
-  const { inMonth, monthName } = useMonth()
-  const [by, setBy] = useState<RepBy>('vehicle')
+  const [tab, setTab] = useState<Tab>('vehicle')
+  const [[from, to], setRange] = useState<[string, string]>(['', ''])
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get('tab')
+    if (TABS.some((x) => x[0] === t)) setTab(t as Tab)
+  }, [])
+  const list = book.sheets.filter((s) => !isEmptySheet(s) && (!from || dateOf(s) >= from) && (!to || dateOf(s) <= to))
+  const biz = settingsOf(book).biz.name
+  const tabName = TABS.find((x) => x[0] === tab)!
+  const rangeTxt = from || to ? `${from ? fmtD(from) : 'start'} – ${to ? fmtD(to) : 'today'}` : 'All dates'
+  const rows = tableRows(tab, list, book, from, to)
+  const file = `report-${tab}-${today()}`
+  const preset = PRESETS.find((p) => { const [f, t] = p[2](); return f === from && t === to })
+
+  return (
+    <>
+      <Head title={<B en="Reports" ta="ரிப்போர்ட்" />} sub={<>{list.length} <B en="trip sheets" ta="ஷீட்கள்" /> · {rangeTxt}</>}>
+        <button type="button" className="ghost" onClick={() => download(xlsx([{ name: tabName[1], rows }]), file + '.xlsx')}><B en="Excel" ta="எக்செல்" /></button>
+        <button type="button" className="ghost" onClick={() => downloadTablePdf(`Report · ${tabName[1]}`, rangeTxt, rows, file + '.pdf', biz)}>PDF</button>
+      </Head>
+      <div className="rp-ctl">
+        <div className="seg" role="group" aria-label="Date range">
+          {PRESETS.map(([en, ta, f]) => <button type="button" key={en} className={preset?.[0] === en ? 'on' : ''} onClick={() => setRange(f())}><B en={en} ta={ta} /></button>)}
+        </div>
+        <span className="rng"><DateInput value={from} onChange={(v) => setRange([v, to])} label="From date" /> <span className="note">–</span> <DateInput value={to} onChange={(v) => setRange([from, v])} label="To date" /></span>
+      </div>
+      <nav className="tabs" role="tablist" aria-label="Report">
+        {TABS.map(([k, en, ta]) => <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><B en={en} ta={ta} /></button>)}
+      </nav>
+      {tab !== 'party' && tab !== 'diesel' && <ProfitChart list={list} />}
+      {tab === 'party' ? <PartyView list={list} /> : tab === 'diesel' ? <DieselView list={list} book={book} /> : <GroupView by={tab} list={list} book={book} from={from} to={to} />}
+    </>
+  )
+}
+
+/** The rows behind the Excel / PDF download for each tab. */
+function tableRows(tab: Tab, list: Sheet[], book: Book, from: string, to: string): Cell[][] {
+  if (tab === 'party') {
+    return [['Party', 'Loads', 'Rent', 'Received', 'Pending', 'Oldest due (days)'], ...partyRows(list).map((p) => [p.name, p.n, p.rent, p.got, p.due, p.oldest || null])]
+  }
+  if (tab === 'diesel') {
+    return [['Truck', 'Sheets', 'Km', 'Litres', 'Diesel ₹', 'km/L', 'Usual km/L', 'Diesel ₹ per km'], ...dieselRows(list, book).map((d) => [d.reg, d.n, d.km, Math.round(d.l), d.amt, d.kml ? +d.kml.toFixed(2) : null, d.usual ? +d.usual.toFixed(2) : null, d.km ? +(d.amt / d.km).toFixed(2) : null])]
+  }
+  const G = repGroups(list, tab).sort((a, b) => (tab === 'month' ? a.k.localeCompare(b.k) : b.bal - a.bal))
+  const costs = tab === 'vehicle' ? truckCosts(book, from, to) : {}
+  const cost = (k: string) => Object.values(costs[k] || {}).reduce((a, v) => a + v, 0)
+  return [
+    [RP_BY.find((o) => o[0] === tab)![1], 'Trips', 'Km', 'Rent', 'Expense', 'Balance', 'Margin %', '₹ per km', 'km/L', 'Rent due', ...(tab === 'vehicle' ? ['Business costs', 'Real profit'] : [])],
+    ...G.map((g) => [g.label, g.n, g.km, g.rent, g.exp, g.bal, +g.margin.toFixed(1), +g.perKm.toFixed(2), g.mileage ? +g.mileage.toFixed(2) : null, g.pending, ...(tab === 'vehicle' ? [cost(g.k), g.bal - cost(g.k)] : [])]),
+  ]
+}
+
+/** Profit (balance) of the trip sheets in each month: one bar per month, below the line when a month lost money. */
+function ProfitChart({ list }: { list: Sheet[] }) {
+  const map: Record<string, number> = {}
+  list.forEach((s) => { const m = monthOf(s); if (m !== 'Undated') map[m] = (map[m] || 0) + calc(s).balance })
+  const have = Object.keys(map).sort()
+  // every month from the first to the last, so a month without trips shows as an empty slot
+  const ms: string[] = []
+  for (let m = have[0]; m && m <= have[have.length - 1]; ) {
+    ms.push(m)
+    const d = new Date(+m.slice(0, 4), +m.slice(5, 7), 1)
+    m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  }
+  ms.splice(0, Math.max(0, ms.length - 12))
+  ms.forEach((m) => { map[m] ||= 0 })
+  if (ms.length < 2) return null
+  const max = Math.max(1, ...ms.map((m) => map[m]))
+  const min = Math.min(0, ...ms.map((m) => map[m]))
+  const span = max - min
+  const best = ms.reduce((a, m) => (map[m] > map[a] ? m : a), ms[0])
+  return (
+    <section className="panel">
+      <h2><B en="Profit by month" ta="மாத லாபம்" /><span className="meta">{ms.length > 1 ? `${MON[+ms[0].slice(5, 7) - 1]} – ${MON[+ms[ms.length - 1].slice(5, 7) - 1]}` : ''}</span></h2>
+      <div className="mchart" role="img" aria-label={`Profit by month: ${ms.map((m) => `${monLbl(m).split(' / ')[0]} ${inr(map[m])}`).join(', ')}`}>
+        {ms.map((m) => {
+          const v = map[m]
+          const zero = (max / span) * 100
+          return (
+            <div className="mc-col" key={m} tabIndex={0}>
+              <div className="mc-plot">
+                <span className="mc-zero" style={{ top: `${zero}%` }} />
+                <span className={`mc-bar ${v < 0 ? 'neg' : ''}`} style={v >= 0 ? { bottom: `${100 - zero}%`, height: `${(v / span) * 100}%` } : { top: `${zero}%`, height: `${(-v / span) * 100}%` }} />
+                <span className="mc-tip">{monLbl(m).split(' / ')[0]}<b>{inr(v)}</b></span>
+              </div>
+              {(m === best || m === ms[ms.length - 1]) && <span className="mc-v num">{inr(v)}</span>}
+              <span className="mc-l">{MON[+m.slice(5, 7) - 1]}</span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function partyRows(list: Sheet[]) {
+  const map: Record<string, { name: string; n: number; rent: number; got: number; due: number; oldest: number }> = {}
+  partyLoads(list).forEach((l) => {
+    const k = l.load.party ? partyKey(l.load.party) : '—'
+    const g = (map[k] ||= { name: l.load.party?.trim() || 'No party name', n: 0, rent: 0, got: 0, due: 0, oldest: 0 })
+    g.n++; g.rent += l.rent; g.got += l.got; g.due += l.due
+    if (l.due) g.oldest = Math.max(g.oldest, l.days)
+  })
+  return Object.values(map).sort((a, b) => b.rent - a.rent)
+}
+
+function PartyView({ list }: { list: Sheet[] }) {
+  const router = useRouter()
+  const P = partyRows(list)
+  return (
+    <section className="panel">
+      <h2><B en="Rent by party" ta="பார்ட்டி வாரியாக வாடகை" /></h2>
+      {!P.length ? <div className="empty"><B en="No loads in this period." ta="லோடு இல்லை." /></div> : (
+        <div className="tblwrap"><table>
+          <thead><tr><th>Party<span className="ta">பார்ட்டி</span></th><th className="num">Loads<span className="ta">லோடு</span></th><th className="num">Rent<span className="ta">வாடகை</span></th><th className="num">Received<span className="ta">வந்தது</span></th><th className="num">Pending<span className="ta">பாக்கி</span></th><th className="num">Oldest due<span className="ta">பழையது</span></th></tr></thead>
+          <tbody>{P.map((p) => (
+            <tr key={p.name} className={p.name === 'No party name' ? '' : 'click'} onClick={() => p.name !== 'No party name' && router.push(`/dashboard/parties/${encodeURIComponent(partyKey(p.name))}`)}>
+              <td><b>{p.name}</b></td><td className="num">{p.n}</td><td className="num">{inr(p.rent)}</td><td className="num">{inr(p.got)}</td>
+              <td className="num">{p.due ? <b className="warn">{inr(p.due)}</b> : <span className="ok">✓</span>}</td><td className="num">{p.due ? `${p.oldest} days` : '—'}</td>
+            </tr>
+          ))}</tbody>
+          <tfoot><tr><td><B en="Total" ta="மொத்தம்" /></td><td className="num">{P.reduce((a, p) => a + p.n, 0)}</td><td className="num">{inr(P.reduce((a, p) => a + p.rent, 0))}</td><td className="num">{inr(P.reduce((a, p) => a + p.got, 0))}</td><td className="num">{inr(P.reduce((a, p) => a + p.due, 0))}</td><td /></tr></tfoot>
+        </table></div>
+      )}
+    </section>
+  )
+}
+
+function dieselRows(list: Sheet[], book: Book) {
+  const map: Record<string, { reg: string; n: number; km: number; l: number; amt: number; kml: number; usual: number; sheets: { s: Sheet; kml: number }[] }> = {}
+  list.forEach((s) => {
+    const r = calc(s)
+    const g = (map[s.vehicle || '—'] ||= { reg: s.vehicle || '—', n: 0, km: 0, l: 0, amt: 0, kml: 0, usual: 0, sheets: [] })
+    g.n++; g.amt += r.cat.diesel
+    if (r.km && r.litres) { g.km += r.km; g.l += r.litres; g.sheets.push({ s, kml: r.mileage }) }
+  })
+  return Object.values(map).map((g) => ({ ...g, kml: g.l ? g.km / g.l : 0, usual: g.reg !== '—' ? avgMileage(g.reg, book.sheets) : 0 })).sort((a, b) => b.amt - a.amt)
+}
+
+function DieselView({ list, book }: { list: Sheet[]; book: Book }) {
+  const router = useRouter()
+  const pct = settingsOf(book).remind.mileage
+  const D = dieselRows(list, book)
+  const low = D.flatMap((d) => d.sheets.filter((x) => d.usual && x.kml < d.usual * (1 - pct / 100)).map((x) => ({ ...x, usual: d.usual })))
+  return (
+    <>
+      <section className="panel">
+        <h2><B en="Diesel and mileage by truck" ta="வண்டி வாரியாக டீசல்" /></h2>
+        {!D.length ? <div className="empty"><B en="No trip sheets in this period." ta="ஷீட் இல்லை." /></div> : (
+          <div className="tblwrap"><table>
+            <thead><tr><th>Truck<span className="ta">வண்டி</span></th><th className="num">Sheets<span className="ta">ஷீட்</span></th><th className="num">Km<span className="ta">கி.மீ</span></th><th className="num">Litres<span className="ta">லிட்டர்</span></th><th className="num">Diesel<span className="ta">டீசல்</span></th><th className="num">km/L</th><th className="num">Usual<span className="ta">வழக்கம்</span></th><th className="num">Diesel ₹ / km</th></tr></thead>
+            <tbody>{D.map((d) => (
+              <tr key={d.reg}>
+                <td>{d.reg === '—' ? '—' : <Plate reg={d.reg} />}</td><td className="num">{d.n}</td><td className="num">{d.km ? nf(d.km) : '—'}</td><td className="num">{d.l ? nf(d.l) : '—'}</td>
+                <td className="num">{inr(d.amt)}</td>
+                <td className={`num ${d.kml && d.usual && d.kml < d.usual * (1 - pct / 100) ? 'bad' : ''}`}><b>{d.kml ? d.kml.toFixed(2) : '—'}</b></td>
+                <td className="num">{d.usual ? d.usual.toFixed(2) : '—'}</td><td className="num">{d.km ? '₹' + (d.amt / d.km).toFixed(2) : '—'}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+        <div className="note" style={{ padding: '0 18px 14px' }}><B en="km/L counts only sheets with start km, end km and litres. Usual = all sheets of that truck." ta="கி.மீ, லிட்டர் உள்ள ஷீட் மட்டும்." /></div>
+      </section>
+      <section className="panel">
+        <h2><B en={`Mileage dropped (more than ${pct}% below usual)`} ta="மைலேஜ் குறைவு" /><span className="meta">{low.length}</span></h2>
+        {!low.length ? <div className="empty ok">✓ <B en="No drops in this period" ta="குறைவு இல்லை" /></div> : (
+          <ul className="attn">{low.map((x) => (
+            <li key={x.s.id} className="red" role="link" tabIndex={0} onClick={() => router.push(`/dashboard/sheets/${x.s.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') router.push(`/dashboard/sheets/${x.s.id}`) }}>
+              <i aria-hidden="true">↓</i><div><b>{x.s.vehicle} · {x.s.no}</b><span className="note">{x.kml.toFixed(2)} km/L (usual {x.usual.toFixed(2)}) · {fmtD(x.s.from)} · check the diesel entries</span></div>
+            </li>
+          ))}</ul>
+        )}
+      </section>
+    </>
+  )
+}
+
+function GroupView({ by, list, book, from, to }: { by: RepBy; list: Sheet[]; book: Book; from: string; to: string }) {
   const [sort, setSort] = useState<RepKey>('bal')
   const [dir, setDir] = useState<'asc' | 'desc'>('desc')
   const [ab, setAb] = useState({ a: '', b: '' })
   const [table, setTable] = useState(false)
 
-  const list = book.sheets.filter(inMonth)
-  const G = repGroups(list, by).sort((x, y) => (dir === 'desc' ? -1 : 1) * (val(x, sort) - val(y, sort)))
+  const G = repGroups(list, by).sort((x, y) => (by === 'month' && sort === 'bal' && dir === 'desc' ? y.k.localeCompare(x.k) : (dir === 'desc' ? -1 : 1) * (val(x, sort) - val(y, sort))))
+  const costs = by === 'vehicle' ? truckCosts(book, from, to) : {}
+  const cost = (k: string) => Object.values(costs[k] || {}).reduce((a, v) => a + v, 0)
+  const general = cost('')
   const t: Record<string, number> = {}
   G.forEach((g) => ['n', 'km', 'lk', 'rent', 'exp', 'bal', 'pending', 'diesel', 'toll', 'comm', 'bata', 'rto', 'other', 'days'].forEach((k) => { t[k] = (t[k] || 0) + val(g, k) }))
   const margin = t.rent ? (t.bal / t.rent) * 100 : 0
   const perKm = t.km ? t.bal / t.km : 0
   const mileage = t.km && t.lk ? t.km / t.lk : 0
+  const truckCost = G.reduce((a, g) => a + cost(g.k), 0)
 
   const best = (k: RepKey) => G.filter((g) => val(g, k)).slice().sort((x, y) => val(y, k) - val(x, k))[0]
   const hi: [RepKey, string, string, string][] = [['bal', 'Most profit', 'அதிக லாபம்', '🏆'], ['perKm', 'Best ₹ per km', '1 கி.மீ.க்கு அதிகம்', '🛣️'], ['mileage', 'Best mileage', 'சிறந்த மைலேஜ்', '⛽'], ['pending', 'Most rent due', 'அதிக பாக்கி', '⏳']]
@@ -86,13 +289,7 @@ export default function ReportsPage() {
 
   return (
     <>
-      <Head title={<B en="Reports" ta="ரிப்போர்ட்" />} sub={<>{G.length} {T_(byOpt)} · {list.length} <B en="trip sheets" ta="ஷீட்கள்" /> · {monthName}</>} />
       <div className="rp-ctl">
-        <div className="seg" role="group" aria-label="Group by">
-          {RP_BY.map((o) => (
-            <button type="button" key={o[0]} className={by === o[0] ? 'on' : ''} onClick={() => { setBy(o[0]); setAb({ a: '', b: '' }) }}><B en={o[1]} ta={o[2]} /></button>
-          ))}
-        </div>
         <label className="note" htmlFor="rp-sort"><B en="Sort by" ta="வரிசைப்படுத்து" /></label>
         <select id="rp-sort" value={sort} onChange={(e) => setSort(e.target.value as RepKey)}>
           {RP_SORT.map((o) => <option key={o[0]} value={o[0]}>{T_(o)}</option>)}
@@ -100,7 +297,6 @@ export default function ReportsPage() {
         <button type="button" className="ghost" onClick={() => setDir(dir === 'desc' ? 'asc' : 'desc')}>
           {dir === 'desc' ? <B en="High → low" ta="அதிகம் → குறைவு" /> : <B en="Low → high" ta="குறைவு → அதிகம்" />}
         </button>
-        <span className="actions"><MonthSelect id="m3" /></span>
       </div>
 
       <section className="hls">
@@ -128,7 +324,12 @@ export default function ReportsPage() {
           <div><span className="lbl"><B en="Margin" ta="லாபம்" /></span><b>{margin.toFixed(1)}%</b></div>
           <div><span className="lbl">₹ / km</span><b>{perKm ? '₹' + perKm.toFixed(2) : '—'}</b></div>
           <div><span className="lbl"><B en="Mileage" ta="மைலேஜ்" /></span><b>{mileage ? mileage.toFixed(2) : '—'}</b></div>
+          {by === 'vehicle' && <>
+            <div><span className="lbl"><B en="Business costs (EMI, tax…)" ta="பிசினஸ் செலவு" /></span><b className="c-red">{inr(truckCost + general)}</b></div>
+            <div><span className="lbl"><B en="Real profit" ta="உண்மை லாபம்" /></span><b className={(t.bal || 0) - truckCost - general < 0 ? 'bad' : 'ok'}>{inr((t.bal || 0) - truckCost - general)}</b></div>
+          </>}
         </div>
+        {by === 'vehicle' && <div className="note" style={{ padding: '0 18px 10px' }}><B en={`Real profit = trip balance − business costs from Accounts tagged to the truck${general ? ` (and ${inr(general)} not tagged to any truck)` : ''}.`} ta="உண்மை லாபம் = டிரிப் மீதி − கணக்கு புத்தக செலவு" /></div>}
         <div className="legend">
           {COST.map((c) => <span key={c[0]}><i style={{ background: `var(${c[3]})` }} /><B en={c[1]} ta={c[2]} /></span>)}
           <span><i style={{ background: 'var(--ok)' }} /><B en="Balance kept" ta="மீதி" /></span>
@@ -148,6 +349,7 @@ export default function ReportsPage() {
               <Ring p={g.margin} />
             </div>
             <div className="rc-big"><span className="lbl"><B en="Balance" ta="மீதி" /></span><span className={`num ${g.bal < 0 ? 'bad' : 'ok'}`}>{inr(g.bal)}</span></div>
+            {by === 'vehicle' && cost(g.k) > 0 && <div className="rc-real note"><B en={`− business ${inr(cost(g.k))} = real profit`} ta="உண்மை லாபம்" /> <b className={g.bal - cost(g.k) < 0 ? 'bad' : 'ok'}>{inr(g.bal - cost(g.k))}</b></div>}
             <div className="rc-sort">
               <span className="note">{T_(RP_SORT.find((o) => o[0] === sort))}</span>
               <div className="track"><span style={{ width: `${(Math.abs(val(g, sort)) / maxSort) * 100}%` }} /></div>

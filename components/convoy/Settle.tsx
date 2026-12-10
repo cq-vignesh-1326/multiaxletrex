@@ -6,10 +6,11 @@ import { inr, today } from '@/lib/convoy/format'
 import { nextOpenSheet, nextSheetFor } from '@/lib/convoy/smart'
 import type { Sheet } from '@/lib/convoy/types'
 import { useBook } from './BookProvider'
+import { DriverPop } from './Cards'
 import { B, CloseX, Drawer, Plate } from './ui'
 
 /** Driver-account breakdown shared by the totals column and the settle panel. */
-export function DriverRows({ r }: { r: SheetCalc }) {
+export function DriverRows({ r, s }: { r: SheetCalc; s: Sheet }) {
   const row = (en: string, ta: string, v: number, cls = '') => (
     <div className={`r ${cls}`} key={en + cls}><span><B en={en} ta={ta} /></span><span className="num">{inr(v)}</span></div>
   )
@@ -17,8 +18,8 @@ export function DriverRows({ r }: { r: SheetCalc }) {
     <>
       {r.driverItems.length ? r.driverItems.map((x) => row(x[0], x[1], x[2], 'sm')) : <div className="r sm"><span><B en="Nothing paid by the driver yet" ta="டிரைவர் செலவு இல்லை" /></span></div>}
       {row('Driver spent', 'டிரைவர் செலவு', r.driverSpent, 'tot')}
-      {row('Less GPay / cash advance', 'அட்வான்ஸ் கழித்து', -r.advManual, 'sm')}
-      {row('Less rent he collected', 'டிரைவர் வசூல் கழித்து', -r.drvRecv, 'sm')}
+      {row('Less advance (GPay, cash, carried)', 'அட்வான்ஸ் கழித்து', -r.advManual, 'sm')}
+      <div className="r sm"><span><B en="Less rent he collected" ta="டிரைவர் வசூல் கழித்து" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(-r.drvRecv)}</span></DriverPop></span></div>
       {row('Less advance received', 'மொத்த அட்வான்ஸ் கழித்து', -r.advance, 'advr')}
     </>
   )
@@ -36,7 +37,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
   const carried = s.carriedTo ? book.sheets.find((x) => x.id === s.carriedTo) : undefined
 
   const markSettled = () => {
-    mutate(() => { s.settled = true })
+    mutate(() => { s.settled = true; s.settledAt = today() })
     toast('Driver settled · now finish the sheet at the bottom / டிரைவர் கணக்கு செட்டில் ஆனது')
     onClose()
   }
@@ -50,6 +51,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
       }
       next.advances.unshift({ date: today(), mode: 'Carried balance', amount: -v, note: `From sheet ${s.no || s.vehicle}` })
       s.settled = true
+      s.settledAt = today()
       s.carriedTo = next.id
     })
     toast(`${inr(Math.abs(v))} carried to ${next!.no || next!.vehicle} / அடுத்த ஷீட்டுக்கு மாற்றப்பட்டது`)
@@ -74,7 +76,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
           {s.vehicle && <Plate reg={s.vehicle} />}
           <span className="note">{s.no ? <><B en="Sheet" ta="ஷீட்" /> {s.no}</> : null}</span>
         </div>
-        <div className="ledger"><DriverRows r={r} /></div>
+        <div className="ledger"><DriverRows r={r} s={s} /></div>
         <div className={`settle-big ${v > 0 ? 'pay' : v < 0 ? 'ret' : ''}`}>
           <span>{en}<small className="ta">{ta}</small></span>
           <b className="num">{inr(Math.abs(v))}</b>
@@ -89,7 +91,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
               </>}
             </div>
             {s.closed ? <span className="note"><B en="The sheet is closed. Reopen the sheet to change the driver account." ta="ஷீட் மூடியது. மாற்ற ஷீட்டை திறக்கவும்." /></span> : (
-              <button type="button" className="ghost" onClick={() => { mutate(() => { s.settled = false }); toast('Driver account reopened / டிரைவர் கணக்கு மீண்டும் திறந்தது') }}>
+              <button type="button" className="ghost" onClick={() => { mutate(() => { s.settled = false; s.settledAt = '' }); toast('Driver account reopened / டிரைவர் கணக்கு மீண்டும் திறந்தது') }}>
                 <B en="Reopen the driver account" ta="டிரைவர் கணக்கை மீண்டும் திற" />
               </button>
             )}

@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import Image from 'next/image'
 import { calc, monthOf, type SheetCalc } from '@/lib/convoy/calc'
 import { statusOf } from '@/lib/convoy/finish'
-import { inr, monLbl, T } from '@/lib/convoy/format'
+import { inr, monLbl, T, uid } from '@/lib/convoy/format'
 import type { Sheet } from '@/lib/convoy/types'
 import { useBook } from './BookProvider'
 
@@ -69,8 +70,174 @@ export function ThemeSwitch() {
   )
 }
 
+// ---------- text size: Normal / Large / Extra large (27-inch), kept per device ----------
+type TextSize = 'normal' | 'large' | 'xl'
+export function TextSizeSwitch() {
+  const [t, setT] = useState<TextSize>('normal')
+  useEffect(() => { const d = document.documentElement.dataset.text; if (d === 'large' || d === 'xl') setT(d) }, [])
+  const pick = (v: TextSize) => {
+    setT(v)
+    document.documentElement.dataset.text = v
+    try { localStorage.setItem('pm-text', v) } catch { /* private mode */ }
+  }
+  const opts: [TextSize, string, string][] = [['normal', 'Normal', 'சாதாரணம்'], ['large', 'Large', 'பெரிது'], ['xl', 'Extra large · 27″', 'மிகப் பெரிது']]
+  return (
+    <div className="theme" role="group" aria-label="Text size / எழுத்து அளவு">
+      {opts.map(([v, en, ta]) => (
+        <button key={v} type="button" className={t === v ? 'on' : ''} aria-pressed={t === v} onClick={() => pick(v)}>{en}<span className="ta">{ta}</span></button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Small card that explains a number. Laptop: shows while the mouse rests on it. Phone / tablet:
+ * tap to show, tap again or elsewhere to hide. Esc and scrolling hide it; keyboard focus shows it.
+ */
+export function Pop({ trigger, children, label, className = '' }: { trigger: React.ReactNode; children: React.ReactNode; label: string; className?: string }) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState({ left: -9999, top: 0, width: 320 })
+  const t = useRef<HTMLSpanElement>(null)
+  const card = useRef<HTMLDivElement>(null)
+  const fine = useMedia('(hover:hover) and (pointer:fine)')
+  const place = useCallback(() => {
+    const b = t.current?.getBoundingClientRect()
+    if (!b) return
+    const width = Math.min(320, window.innerWidth - 16)
+    const h = card.current?.offsetHeight || 220
+    const left = Math.min(Math.max(8, b.left + b.width / 2 - width / 2), window.innerWidth - width - 8)
+    let top = b.bottom + 6
+    if (top + h > window.innerHeight - 8) top = Math.max(8, b.top - h - 6)
+    setPos({ left, top, width })
+  }, [])
+  useLayoutEffect(() => { if (open) place() }, [open, place])
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    const down = (e: PointerEvent) => { const n = e.target as Node; if (!t.current?.contains(n) && !card.current?.contains(n)) close() }
+    document.addEventListener('keydown', key)
+    document.addEventListener('pointerdown', down)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('pointerdown', down)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+  // leaving the sheet hides it
+  useEffect(() => () => setOpen(false), [])
+  return (
+    <>
+      <span
+        ref={t}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={label}
+        className={`pop-t ${className}`}
+        onMouseEnter={fine ? () => setOpen(true) : undefined}
+        onMouseLeave={fine ? () => setOpen(false) : undefined}
+        onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setOpen(true) }}
+        onBlur={fine ? () => setOpen(false) : undefined}
+        onClick={fine ? undefined : (e) => { e.stopPropagation(); setOpen((o) => !o) }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o) } }}
+      >{trigger}</span>
+      {open && createPortal(<div ref={card} className="pop" role="tooltip" style={pos}>{children}</div>, document.body)}
+    </>
+  )
+}
+
+// ---------- bill / paper photos ----------
+/** Shrink a photo on the device to about 200 KB (JPEG). */
+async function shrink(file: File): Promise<string> {
+  const img = await createImageBitmap(file)
+  let max = 1600
+  let q = 0.78
+  for (let i = 0; i < 6; i++) {
+    const k = Math.min(1, max / Math.max(img.width, img.height))
+    const c = document.createElement('canvas')
+    c.width = Math.round(img.width * k)
+    c.height = Math.round(img.height * k)
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    const url = c.toDataURL('image/jpeg', q)
+    if (url.length * 0.75 <= 210_000 || i === 5) return url
+    max = Math.round(max * 0.82)
+    q = Math.max(0.5, q - 0.06)
+  }
+  throw new Error('unreachable')
+}
+
+/** "+ Photo" / "✓ Photo" button; opens the photos with Add and Remove. */
+export function Photos({ ids = [], onChange, readOnly, label = 'Bill photo' }: { ids?: string[]; onChange: (ids: string[]) => void; readOnly?: boolean; label?: string }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const add = async (f: File | undefined) => {
+    if (!f) return
+    setBusy(true)
+    setErr('')
+    try {
+      const data = await shrink(f)
+      const id = uid() + uid()
+      const res = await fetch('/api/photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, data }) })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'failed')
+      onChange([...ids, id])
+      setOpen(true)
+    } catch (e) {
+      console.error('Photo upload failed', e)
+      setErr(T('Photo not saved — check internet and try again', 'போட்டோ சேவ் ஆகவில்லை'))
+    } finally {
+      setBusy(false)
+      if (file.current) file.current.value = ''
+    }
+  }
+  const picker = <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => add(e.target.files?.[0])} />
+  if (!ids.length && readOnly) return null
+  return (
+    <>
+      {ids.length ? (
+        <span role="button" tabIndex={0} className="ph-chip" onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(true) }} aria-label={label}>
+          ✓ <B en={ids.length > 1 ? `Photos ${ids.length}` : 'Photo'} ta="போட்டோ" />
+        </span>
+      ) : (
+        <span role="button" tabIndex={0} className="ph-add" aria-label={label} onClick={() => !busy && file.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter') file.current?.click() }}>
+          {busy ? '…' : <>+ <B en="Photo" ta="போட்டோ" /></>}
+        </span>
+      )}
+      {picker}
+      {err && <span className="err">{err}</span>}
+      {open && (
+        <Modal label={label} onClose={() => setOpen(false)}>
+          <h3><B en={label} ta="போட்டோ" /></h3>
+          <div className="ph-grid">
+            {ids.map((id) => (
+              <figure key={id}>
+                <a href={`/api/photos/${id}`} target="_blank" rel="noopener"><img src={`/api/photos/${id}`} alt={label} loading="lazy" /></a>
+                {!readOnly && <button type="button" className="link danger" onClick={() => onChange(ids.filter((x) => x !== id))}><B en="Remove" ta="நீக்கு" /></button>}
+              </figure>
+            ))}
+          </div>
+          {err && <div className="err">{err}</div>}
+          <div className="m-acts">
+            {!readOnly && <button type="button" className="ghost" disabled={busy} onClick={() => file.current?.click()}>{busy ? '…' : <B en="+ Add photo" ta="போட்டோ சேர்" />}</button>}
+            <button type="button" className="btn" onClick={() => setOpen(false)}><B en="Done" ta="சரி" /></button>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/** Small solid chip: orange / green / dark green / red / blue. */
+export const Chip = ({ k, children }: { k: 'warn' | 'ok' | 'closed' | 'bad' | 'info' | 'mute'; children: React.ReactNode }) =>
+  <span className={`pill ${k === 'ok' ? 'settled' : k}`}>{children}</span>
+
 /** Small centred message box. */
-export function Modal({ onClose, children, label }: { onClose: () => void; children: React.ReactNode; label: string }) {
+export function Modal({ onClose, children, label, wide }: { onClose: () => void; children: React.ReactNode; label: string; wide?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', k)
@@ -78,7 +245,7 @@ export function Modal({ onClose, children, label }: { onClose: () => void; child
   }, [onClose])
   return (
     <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+      <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={label}>{children}</div>
     </div>
   )
 }

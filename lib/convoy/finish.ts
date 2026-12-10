@@ -50,7 +50,7 @@ export function appChecks(s: Sheet, r: SheetCalc = calc(s)): AppCheck[] {
   ]
 }
 
-export const OFFICE_CHECKS: { k: string; en: string; ta: string }[] = [
+export const DEFAULT_OFFICE_CHECKS: { k: string; en: string; ta: string }[] = [
   { k: 'rentbill', en: 'Rent amounts match the party bills / LR', ta: 'வாடகை, பார்ட்டி பில் / LR-ஓடு சரி' },
   { k: 'diesel', en: 'Diesel entries match the pump bills / card statement', ta: 'டீசல், பங்க் பில் / கார்டு ஸ்டேட்மென்ட்டோடு சரி' },
   { k: 'toll', en: 'Toll matches the FASTag statement', ta: 'பாலம் (டோல்), FASTag ஸ்டேட்மென்ட்டோடு சரி' },
@@ -58,6 +58,8 @@ export const OFFICE_CHECKS: { k: string; en: string; ta: string }[] = [
   { k: 'driver', en: 'Driver agreed the account and money handed over', ta: 'டிரைவர் கணக்கை ஒத்துக்கிட்டார், பணம் கொடுத்தாச்சு' },
   { k: 'paper', en: 'Paper trip sheet filed (paper sheet no. matches)', ta: 'பேப்பர் ஷீட் ஃபைலில் வைத்தாச்சு' },
 ]
+/** The Office check items in use; the owner can edit them in Settings (applySettings fills this list). */
+export const OFFICE_CHECKS: { k: string; en: string; ta: string }[] = DEFAULT_OFFICE_CHECKS.map((c) => ({ ...c }))
 
 export interface Progress { app: AppCheck[]; appDone: number; officeDone: number; complete: boolean }
 export function progress(s: Sheet, r?: SheetCalc): Progress {
@@ -66,6 +68,9 @@ export function progress(s: Sheet, r?: SheetCalc): Progress {
   const officeDone = OFFICE_CHECKS.filter((c) => s.checks?.[c.k]).length
   return { app, appDone, officeDone, complete: appDone === app.length && officeDone === OFFICE_CHECKS.length }
 }
+
+/** Driver settled and all rent in, not yet closed. */
+export const isReady = (s: Sheet, r: SheetCalc = calc(s)) => !s.closed && s.settled && !r.pending
 
 /** Status label shown everywhere a sheet is listed. */
 export type StatusKind = 'closed' | 'settled' | 'pay' | 'returns' | 'even'

@@ -61,6 +61,8 @@ function normSheet(s: Loose, assumeReceived: boolean) {
   s.rentV = 2
 }
 
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []).filter((x: Loose) => x && typeof x === 'object').map((x: Loose) => ({ ...x, id: x.id || uid() }))
+
 export function migrate(d: Loose, assumeReceived = false): Book {
   const raw: Loose[] = Array.isArray(d.sheets) ? d.sheets : []
   raw.forEach((x) => normSheet(x, assumeReceived))
@@ -101,8 +103,14 @@ export function migrate(d: Loose, assumeReceived = false): Book {
   return {
     sheets,
     ledger,
-    people: people.map((p: Loose) => ({ id: p.id || uid(), name: p.name, role: p.role === 'cleaner' ? 'cleaner' : 'driver', phone: p.phone || '' })),
+    people: people.map((p: Loose) => ({ id: p.id || uid(), name: p.name, role: p.role === 'cleaner' ? 'cleaner' : 'driver', phone: p.phone || '', ...(p.licence ? { licence: p.licence } : {}) })),
     vehicles: vehicles.map((v: Loose) => ({ id: v.id || uid(), reg: v.reg, model: v.model || '' })),
+    // records added in the new app; a backup from the current app simply has none
+    parties: list(d.parties),
+    papers: list(d.papers),
+    services: list(d.services),
+    entries: list(d.entries),
+    settings: (Array.isArray(d.settings) ? d.settings : []).filter((x: Loose) => x && x.id === 'main'),
   }
 }
 

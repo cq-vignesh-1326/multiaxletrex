@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/cron/backup?key=m5vO7wUAYZghfwmHCEB7Ki9wFG9C-nVC", "schedule": "30 20 * * *" }]
+}

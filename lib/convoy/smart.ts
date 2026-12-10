@@ -89,7 +89,8 @@ export interface Warn {
   amount: number
 }
 
-export function warnings(sheets: Sheet[]): Warn[] {
+/** mileagePct: warn when a sheet's km/L is this many % below the truck's usual (Settings → Reminders). */
+export function warnings(sheets: Sheet[], mileagePct = 12): Warn[] {
   const out: Warn[] = []
   const add = (s: Sheet, w: Omit<Warn, 'sheetId' | 'vehicle' | 'no' | 'days' | 'amount'> & { days?: number; amount?: number }) =>
     // closed sheets are finished: no warnings for them
@@ -105,9 +106,9 @@ export function warnings(sheets: Sheet[]): Warn[] {
         const others = withM.filter((x) => x !== s).map((x) => calcs.get(x.id)!.mileage)
         const avg = others.reduce((a, b) => a + b, 0) / others.length
         const m = calcs.get(s.id)!.mileage
-        if (m < avg * 0.88) {
-          add(s, { kind: 'mileage', lvl: 'red', en: `Low mileage ${m.toFixed(2)} km/L`, ta: 'மைலேஜ் குறைவு',
-            detail: T(`This truck usually gives ${avg.toFixed(2)} km/L. Check the diesel entries.`, 'டீசல் கணக்கை செக் செய்யவும்') })
+        if (m < avg * (1 - mileagePct / 100)) {
+          add(s, { kind: 'mileage', lvl: 'red', en: `Mileage dropped on ${s.vehicle}`, ta: 'மைலேஜ் குறைவு', amount: m,
+            detail: T(`${m.toFixed(2)} km/L (usual ${avg.toFixed(2)}) · check the diesel entries`, 'டீசல் கணக்கை செக் செய்யவும்') })
         }
       })
     }

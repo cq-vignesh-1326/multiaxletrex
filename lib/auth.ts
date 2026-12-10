@@ -8,7 +8,8 @@ if (!JWT_SECRET) {
   throw new Error('Please define the JWT_SECRET environment variable inside .env.local')
 }
 
-export type Role = 'owner' | 'staff'
+/** staff = Office (enter, settle, close); viewer = View only */
+export type Role = 'owner' | 'staff' | 'viewer'
 
 export interface TokenPayload extends JwtPayload {
   userId: string

@@ -1,11 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { T } from '@/lib/convoy/format'
-import type { Book } from '@/lib/convoy/types'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { vPrefix } from '@/lib/convoy/calc'
+import { LEDGER_TYPES } from '@/lib/convoy/constants'
+import { driverAccount } from '@/lib/convoy/drivers'
+import { fmtD, fmtDate, inr, nf, num, T, today, uid } from '@/lib/convoy/format'
+import { avgMileage, daysTo, odometer, PAPER_KINDS, paperOf, paperState } from '@/lib/convoy/fleet'
+import { settingsOf } from '@/lib/convoy/settings'
+import type { Book, LedgerType } from '@/lib/convoy/types'
 import { useBook } from '@/components/convoy/BookProvider'
+import { DateInput } from '@/components/convoy/inputs'
 import { QuickAdd, type QuickKind } from '@/components/convoy/QuickAdd'
-import { B, Head, ThemeSwitch } from '@/components/convoy/ui'
+import { BalChip } from '@/components/convoy/Cards'
+import { B, Head, Modal } from '@/components/convoy/ui'
 
 const uses = (book: Book, kind: 'vehicle' | 'person', val: string) =>
   kind === 'vehicle'
@@ -13,9 +21,18 @@ const uses = (book: Book, kind: 'vehicle' | 'person', val: string) =>
     : book.sheets.filter((s) => [s.driver, s.driver2, s.cleaner].includes(val)).length + book.ledger.filter((e) => e.driver === val).length
 
 export default function MastersPage() {
-  const { book, mutate, toast, session } = useBook()
+  const { book, mutate, toast, can } = useBook()
   const [err, setErr] = useState('')
   const [quick, setQuick] = useState<QuickKind | null>(null)
+  const [drv, setDrv] = useState<string | null>(null)
+  const st = settingsOf(book)
+  const ro = !can.edit
+
+  // Search and Overview open a driver's ledger with ?driver=
+  useEffect(() => {
+    const d = new URLSearchParams(location.search).get('driver')
+    if (d) setDrv(d)
+  }, [])
 
   /** Saves a field when the user leaves it; names and numbers must stay unique and renames reach old sheets. */
   const commit = (list: 'people' | 'vehicles', i: number, field: string, input: HTMLInputElement | HTMLSelectElement) => {
@@ -35,6 +52,9 @@ export default function MastersPage() {
         b.ledger.forEach((x) => { if (x.driver === old) x.driver = v })
       } else if (field === 'reg') {
         b.sheets.forEach((s) => { if (s.vehicle === old) s.vehicle = v })
+        b.papers.forEach((p) => { if (p.vehicle === old) p.vehicle = v })
+        b.services.forEach((p) => { if (p.vehicle === old) p.vehicle = v })
+        b.entries.forEach((p) => { if (p.vehicle === old) p.vehicle = v })
       }
       ;(b[list][i] as unknown as Record<string, string>)[field] = v
     })
@@ -56,104 +76,125 @@ export default function MastersPage() {
         title={<B en="Drivers & vehicles" ta="டிரைவர் & வண்டி" />}
         sub={<B en="These lists feed the dropdowns on every trip sheet. Renaming here updates old sheets too." ta="இங்கே உள்ள பெயர்கள் ஷீட்டில் தேர்வு செய்ய வரும். பெயர் மாற்றினால் பழைய ஷீட்டும் மாறும்." />}
       />
-      <div className="masters">
-        <section className="panel">
-          <h2><B en="Drivers and cleaners" ta="டிரைவர் / கிளீனர்" /> <span className="meta">{book.people.length}</span></h2>
-          <div className="mlist">
-            <div className="mrow mh"><span><B en="Name" ta="பெயர்" /></span><span><B en="Phone" ta="போன்" /></span><span><B en="Role" ta="வேலை" /></span><span /></div>
-            {book.people.length ? book.people.map((p, i) => (
-              <div className="mrow" key={`${p.id}:${p.name}:${p.phone}`}>
-                <input defaultValue={p.name} aria-label="Name" onBlur={(e) => commit('people', i, 'name', e.target)} />
-                <input defaultValue={p.phone} placeholder={T('Phone', 'போன்')} inputMode="tel" aria-label="Phone" onBlur={(e) => commit('people', i, 'phone', e.target)} />
-                <select value={p.role} aria-label="Role" onChange={(e) => commit('people', i, 'role', e.target)}>
-                  <option value="driver">{T('Driver', 'டிரைவர்')}</option>
-                  <option value="cleaner">{T('Cleaner', 'கிளீனர்')}</option>
-                </select>
-                <button type="button" className="rowdel" onClick={() => remove('people', i)} aria-label="Remove">×</button>
-              </div>
-            )) : <div className="empty"><B en="No drivers yet." ta="டிரைவர் இல்லை." /></div>}
-          </div>
-          <div className="secfoot">
-            <button type="button" className="btn" onClick={() => setQuick('driver')}><B en="Add driver" ta="டிரைவர் சேர்" /></button>
-            <button type="button" className="ghost" onClick={() => setQuick('cleaner')}><B en="Add cleaner" ta="கிளீனர் சேர்" /></button>
-          </div>
-        </section>
-        <section className="panel">
-          <h2><B en="Vehicles" ta="வண்டிகள்" /> <span className="meta">{book.vehicles.length}</span></h2>
-          <div className="mlist">
-            <div className="mrow vh mh"><span><B en="Vehicle no." ta="வண்டி எண்" /></span><span><B en="Model" ta="மாடல்" /></span><span className="uses"><B en="Used" ta="ஷீட்" /></span><span /></div>
-            {book.vehicles.length ? book.vehicles.map((v, i) => (
-              <div className="mrow vh" key={`${v.id}:${v.reg}:${v.model}`}>
-                <input defaultValue={v.reg} aria-label="Vehicle number" onBlur={(e) => commit('vehicles', i, 'reg', e.target)} />
-                <input defaultValue={v.model} placeholder={T('Make / model', 'மாடல்')} aria-label="Model" onBlur={(e) => commit('vehicles', i, 'model', e.target)} />
-                <span className="uses">{uses(book, 'vehicle', v.reg)} <B en="sheets" ta="ஷீட்" /></span>
-                <button type="button" className="rowdel" onClick={() => remove('vehicles', i)} aria-label="Remove">×</button>
-              </div>
-            )) : <div className="empty"><B en="No vehicles yet." ta="வண்டி இல்லை." /></div>}
-          </div>
-          <div className="secfoot"><button type="button" className="btn" onClick={() => setQuick('vehicle')}><B en="Add vehicle" ta="வண்டி சேர்" /></button></div>
-        </section>
-      </div>
-      <div className="err" role="alert">{err}</div>
-      {session.user.role === 'owner' && <OfficeUsers />}
-      {/* phones have no side menu, so the theme switch lives here */}
-      <section className="panel theme-card">
-        <h2><span><B en="Theme" ta="ஸ்கிரீன் கலர்" /></span></h2>
-        <div style={{ padding: '14px 16px' }}><ThemeSwitch /></div>
+      <section className="panel">
+        <h2><B en="Drivers and cleaners" ta="டிரைவர் / கிளீனர்" /> <span className="meta">{book.people.length}</span></h2>
+        <div className="tblwrap">
+          <table className="m-t">
+            <thead><tr><th>Name<span className="ta">பெயர்</span></th><th>Phone<span className="ta">போன்</span></th><th>Role<span className="ta">வேலை</span></th><th>Licence valid until<span className="ta">லைசென்ஸ்</span></th><th className="num">Trips<span className="ta">டிரிப்</span></th><th>Balance across trips<span className="ta">மொத்த பாக்கி</span></th><th /></tr></thead>
+            <tbody>
+              {book.people.map((p, i) => {
+                const acc = p.role === 'driver' ? driverAccount(p.name, book) : null
+                const ld = p.licence ? daysTo(p.licence) : null
+                return (
+                  <tr key={`${p.id}:${p.name}:${p.phone}`}>
+                    <td><input defaultValue={p.name} readOnly={ro} aria-label="Name" onBlur={(e) => commit('people', i, 'name', e.target)} /></td>
+                    <td><input defaultValue={p.phone} readOnly={ro} placeholder={T('Phone', 'போன்')} inputMode="tel" aria-label="Phone" onBlur={(e) => commit('people', i, 'phone', e.target)} /></td>
+                    <td><select value={p.role} disabled={ro} aria-label="Role" onChange={(e) => commit('people', i, 'role', e.target)}>
+                      <option value="driver">{T('Driver', 'டிரைவர்')}</option><option value="cleaner">{T('Cleaner', 'கிளீனர்')}</option>
+                    </select></td>
+                    <td className={ld != null && ld < 0 ? 'bad' : ld != null && ld <= 60 ? 'warn' : ''}>
+                      {ro ? fmtDate(p.licence) || '—' : <DateInput value={p.licence || ''} label="Licence valid until" onChange={(d) => mutate((b) => { b.people[i].licence = d })} />}
+                    </td>
+                    <td className="num">{acc ? acc.trips : uses(book, 'person', p.name)}</td>
+                    <td>{acc ? <button type="button" className="link" onClick={() => setDrv(p.name)}><BalChip v={acc.balance} /></button> : '—'}</td>
+                    <td className="row-a">
+                      {acc && <button type="button" className="link" onClick={() => setDrv(p.name)}><B en="Ledger" ta="கணக்கு" /></button>}
+                      {!ro && <button type="button" className="rowdel" onClick={() => remove('people', i)} aria-label="Remove">×</button>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {!book.people.length && <div className="empty"><B en="No drivers yet." ta="டிரைவர் இல்லை." /></div>}
+        </div>
+        {!ro && <div className="secfoot">
+          <button type="button" className="btn" onClick={() => setQuick('driver')}><B en="Add driver" ta="டிரைவர் சேர்" /></button>
+          <button type="button" className="ghost" onClick={() => setQuick('cleaner')}><B en="Add cleaner" ta="கிளீனர் சேர்" /></button>
+        </div>}
       </section>
+
+      <section className="panel">
+        <h2><B en="Vehicles" ta="வண்டிகள்" /> <span className="meta">{book.vehicles.length}</span></h2>
+        <div className="tblwrap">
+          <table className="m-t">
+            <thead><tr><th>Plate<span className="ta">வண்டி எண்</span></th><th>Model<span className="ta">மாடல்</span></th><th>Sheet prefix<span className="ta">ஷீட் எண்</span></th><th className="num">Odometer<span className="ta">கி.மீ</span></th><th className="num">Average km/L<span className="ta">மைலேஜ்</span></th><th>Papers<span className="ta">பேப்பர்</span></th><th /></tr></thead>
+            <tbody>
+              {book.vehicles.map((v, i) => {
+                const ps = PAPER_KINDS.map(([k]) => paperState(paperOf(book.papers, v.reg, k)?.until, st.remind.papers))
+                const bad = ps.filter((x) => x === 'expired').length
+                const soon = ps.filter((x) => x === 'soon').length
+                const none = ps.filter((x) => x === 'none').length
+                const odo = odometer(v.reg, book.sheets)
+                const kml = avgMileage(v.reg, book.sheets)
+                return (
+                  <tr key={`${v.id}:${v.reg}:${v.model}`}>
+                    <td><input defaultValue={v.reg} readOnly={ro} aria-label="Vehicle number" onBlur={(e) => commit('vehicles', i, 'reg', e.target)} /></td>
+                    <td><input defaultValue={v.model} readOnly={ro} placeholder={T('Make / model', 'மாடல்')} aria-label="Model" onBlur={(e) => commit('vehicles', i, 'model', e.target)} /></td>
+                    <td className="mono">{vPrefix(v.reg)}_</td>
+                    <td className="num">{odo ? nf(odo) : '—'}</td>
+                    <td className="num">{kml ? kml.toFixed(2) : '—'}</td>
+                    <td><a className={`pill ${bad ? 'bad' : soon ? 'warn' : none === 5 ? 'mute' : 'settled'}`} href="/dashboard/fleet">
+                      {bad ? <B en={`${bad} expired`} ta="முடிந்தது" /> : soon ? <B en={`${soon} due soon`} ta="விரைவில்" /> : none === 5 ? <B en="Not entered" ta="போடவில்லை" /> : <>✓ <B en="OK" ta="சரி" /></>}
+                    </a></td>
+                    <td className="row-a">{!ro && <button type="button" className="rowdel" onClick={() => remove('vehicles', i)} aria-label="Remove">×</button>}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {!book.vehicles.length && <div className="empty"><B en="No vehicles yet." ta="வண்டி இல்லை." /></div>}
+        </div>
+        {!ro && <div className="secfoot"><button type="button" className="btn" onClick={() => setQuick('vehicle')}><B en="Add vehicle" ta="வண்டி சேர்" /></button></div>}
+      </section>
+      <div className="err" role="alert">{err}</div>
       {quick && <QuickAdd kind={quick} onClose={() => setQuick(null)} />}
+      {drv && <DriverLedger name={drv} onClose={() => setDrv(null)} />}
     </>
   )
 }
 
-interface OfficeUser { _id: string; email: string; full_name: string; role: string }
-
-/** Owner-only: logins for other people in the office. */
-function OfficeUsers() {
-  const { toast } = useBook()
-  const [users, setUsers] = useState<OfficeUser[]>([])
-  const [form, setForm] = useState({ full_name: '', email: '', password: '' })
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const load = useCallback(async () => {
-    const res = await fetch('/api/users')
-    if (res.ok) setUsers((await res.json()).users)
-  }, [])
-  useEffect(() => { load() }, [load])
-
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setErr('')
-    const res = await fetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
-    setBusy(false)
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}))
-      setErr(res.status === 400 ? 'Enter a name, a valid email and a password of at least 8 characters.' : body.error || 'Could not add the login')
-      return
-    }
-    setForm({ full_name: '', email: '', password: '' })
-    toast('Login added / சேர்க்கப்பட்டது')
-    load()
-  }
-
+/** One driver's account across trips: each sheet's result plus salary / paid / returned lines. */
+function DriverLedger({ name, onClose }: { name: string; onClose: () => void }) {
+  const { book, mutate, toast, can } = useBook()
+  const router = useRouter()
+  const acc = driverAccount(name, book)
+  const [add, setAdd] = useState(false)
+  const [f, setF] = useState({ date: today(), type: 'paid' as LedgerType, amount: '', note: '' })
   return (
-    <section className="panel">
-      <h2><B en="Office logins" ta="ஆபிஸ் உள்நுழைவு" /> <span className="meta">{users.length}</span></h2>
+    <Modal label={`${name} ledger`} onClose={onClose} wide>
+      <h3><B en={`${name} · driver ledger`} ta="டிரைவர் கணக்கு" /></h3>
+      <p className="note"><B en={`${acc.trips} trips · balance across trips:`} ta="மொத்த பாக்கி" /> <BalChip v={acc.balance} /></p>
       <div className="tblwrap">
         <table>
-          <thead><tr><th>Name<span className="ta">பெயர்</span></th><th>Email</th><th>Role<span className="ta">வேலை</span></th></tr></thead>
-          <tbody>{users.map((u) => <tr key={u._id}><td>{u.full_name}</td><td>{u.email}</td><td>{u.role === 'owner' ? 'Owner' : 'Office staff'}</td></tr>)}</tbody>
+          <thead><tr><th>Date<span className="ta">தேதி</span></th><th>What<span className="ta">விவரம்</span></th><th>Sheet<span className="ta">ஷீட்</span></th><th className="num">Amount<span className="ta">தொகை</span></th><th className="num">Balance<span className="ta">பாக்கி</span></th></tr></thead>
+          <tbody>
+            {acc.rows.map((r, i) => (
+              <tr key={i} className={r.open ? 'warn-row' : ''}>
+                <td>{fmtD(r.date)}</td><td>{r.what}{r.note && <span className="note"> · {r.note}</span>}</td>
+                <td>{r.sheet ? <button type="button" className="link mono" onClick={() => router.push(`/dashboard/sheets/${r.sheet!.id}`)}>{r.sheet.no || r.sheet.vehicle}</button> : '—'}</td>
+                <td className="num">{r.amount ? inr(r.amount) : '—'}</td><td className="num"><b>{inr(r.bal)}</b></td>
+              </tr>
+            ))}
+            {!acc.rows.length && <tr><td colSpan={5} className="note"><B en="No trips yet." ta="டிரிப் இல்லை." /></td></tr>}
+          </tbody>
         </table>
       </div>
-      <form className="fixed" onSubmit={add} noValidate>
-        <div className="f"><label htmlFor="u-n"><B en="Name" ta="பெயர்" /></label><input id="u-n" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-        <div className="f"><label htmlFor="u-e">Email</label><input id="u-e" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-        <div className="f"><label htmlFor="u-p"><B en="Password" ta="கடவுச்சொல்" /></label><input id="u-p" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
-        <div className="f" style={{ justifyContent: 'flex-end' }}><button className="btn" type="submit" disabled={busy}><B en="Add login" ta="சேர்" /></button></div>
-      </form>
-      <div className="err" role="alert" style={{ padding: '0 16px 12px' }}>{err}</div>
-    </section>
+      <p className="note"><B en="+ means the office owes the driver; − means the driver has to return money." ta="+ டிரைவருக்கு கொடுக்கணும்; − டிரைவர் திருப்பி தரணும்." /></p>
+      {can.edit && (add ? (
+        <div className="fixed">
+          <div className="f"><label htmlFor="dl-d"><B en="Date" ta="தேதி" /></label><DateInput id="dl-d" value={f.date} onChange={(d) => setF({ ...f, date: d })} label="Date" /></div>
+          <div className="f"><label htmlFor="dl-t"><B en="Type" ta="வகை" /></label>
+            <select id="dl-t" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as LedgerType })}>{Object.entries(LEDGER_TYPES).map(([k, v]) => <option key={k} value={k}>{T(v[0], v[1])}</option>)}</select></div>
+          <div className="f"><label htmlFor="dl-a"><B en="Amount" ta="தொகை" /></label><input id="dl-a" className="n" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
+          <div className="f"><label htmlFor="dl-n"><B en="Note" ta="குறிப்பு" /></label><input id="dl-n" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+          <div className="f" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn" disabled={!num(f.amount)} onClick={() => {
+            mutate((b) => { b.ledger.push({ id: uid(), driver: name, date: f.date, type: f.type, amount: num(f.amount), note: f.note.trim() }) })
+            setF({ ...f, amount: '', note: '' }); setAdd(false); toast('Saved / சேவ் ஆனது')
+          }}><B en="Save" ta="சேவ்" /></button></div>
+        </div>
+      ) : <button type="button" className="ghost" onClick={() => setAdd(true)}>+ <B en="Salary / paid / returned" ta="சம்பளம் / கொடுத்தது" /></button>)}
+      <div className="m-acts"><button type="button" className="btn" onClick={onClose}><B en="Close" ta="மூடு" /></button></div>
+    </Modal>
   )
 }

@@ -14,7 +14,7 @@ const newest = (a: Sheet, b: Sheet) => (b.from || b.to || '').localeCompare(a.fr
 
 /** Dropdown of sheet numbers (ongoing, then closed) with an info card for the one under the pointer. */
 export function SheetSwitcher({ currentId }: { currentId?: string }) {
-  const { book } = useBook()
+  const { book, can } = useBook()
   const router = useRouter()
   const newSheet = useNewSheet()
   const phone = useMedia('(max-width:760px)')
@@ -68,7 +68,7 @@ export function SheetSwitcher({ currentId }: { currentId?: string }) {
       {open && (
         <div className="sw-pop">
           <div className="sw-list" role="listbox" aria-label="Trip sheets">
-            <button type="button" className="sw-new" onClick={() => { setOpen(false); newSheet() }}>+ <B en="New trip sheet" ta="புதிய ஷீட்" /></button>
+            {can.edit && <button type="button" className="sw-new" onClick={() => { setOpen(false); newSheet() }}>+ <B en="New trip sheet" ta="புதிய ஷீட்" /></button>}
             <div className="sw-g"><B en={`Ongoing (${going.length})`} ta="நடப்பவை" /></div>
             {going.map(item)}
             {closed.length > 0 && <div className="sw-g"><B en={`Closed (${closed.length})`} ta="மூடியது" /></div>}
@@ -79,7 +79,7 @@ export function SheetSwitcher({ currentId }: { currentId?: string }) {
               <div className="sw-ct"><b>{h.no || '—'}</b>{h.vehicle ? <Plate reg={h.vehicle} /> : <span className="note"><B en="No vehicle yet" ta="வண்டி இல்லை" /></span>}</div>
               <StatusPill s={h} r={hr} />
               <dl>
-                <div><dt><B en="Driver" ta="டிரைவர்" /></dt><dd>{h.driver || '—'}</dd></div>
+                <div><dt><B en={h.driver2 ? 'Drivers' : 'Driver'} ta="டிரைவர்" /></dt><dd className="names">{[h.driver, h.driver2].filter(Boolean).map((n) => <span key={n}>{n}</span>)}{!h.driver && !h.driver2 && '—'}</dd></div>
                 <div><dt><B en="Dates" ta="தேதி" /></dt><dd>{fmtD(h.from)} – {fmtD(h.to)}</dd></div>
                 <div><dt><B en="Rent" ta="வாடகை" /></dt><dd className="c-green">{inr(hr.rent)}</dd></div>
                 <div><dt><B en="Expense" ta="செலவு" /></dt><dd className="c-red">{inr(hr.expense)}</dd></div>

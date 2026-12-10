@@ -8,7 +8,7 @@ import type { CatKey, Sheet } from './types'
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-function pdfPages(s: Sheet): string[] {
+function pdfPages(s: Sheet, biz = 'PalaniMurugan Transport'): string[] {
   const r = calc(s)
   const e = esc
   const C = { ink: '#0f2b27', mute: '#5d7570', line: '#d6e3df', head: '#eaf4f1', teal: '#0f9d8a', ok: '#16a34a', warn: '#c77700', bad: '#d64032', soft: '#f6faf9' }
@@ -23,7 +23,7 @@ function pdfPages(s: Sheet): string[] {
   const page = (inner: string) => `<div class="pdfdoc" style="width:794px;box-sizing:border-box;padding:26px 30px;background:#fff;color:${C.ink};font-family:var(--font-body),'Segoe UI',sans-serif;font-size:12px;line-height:1.38">${inner}</div>`
   const header = (sub: string) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:10px;border-bottom:2px solid ${C.teal}">
     <div style="display:flex;align-items:center;gap:12px"><img src="/logo.jpg" alt="" width="38" height="48" style="border-radius:7px;display:block">
-      <div><div style="font-size:21px;font-weight:800;letter-spacing:-.02em">${e(s.no || '—')} · ${e(s.vehicle || '')}</div><div style="font-size:10.5px;color:${C.mute};letter-spacing:.04em;font-weight:700">PalaniMurugan Fleet Accounts · ${sub}</div></div></div>
+      <div><div style="font-size:21px;font-weight:800;letter-spacing:-.02em">${e(s.no || '—')} · ${e(s.vehicle || '')}</div><div style="font-size:10.5px;color:${C.mute};letter-spacing:.04em;font-weight:700">${e(biz)} · ${sub}</div></div></div>
     <div style="text-align:right;font-size:10.5px;color:${C.mute}">${s.closed ? `<b style="color:${C.ok}">Closed${s.closedAt ? ' ' + fmtDate(s.closedAt) : ''}</b>` : s.settled ? `<b style="color:${C.ok}">Driver settled</b>` : 'Open'}<br>Printed ${fmtDate(today())}</div></div>`
   const kv = (k: string, ta: string, v: string | number) => `<div style="min-width:0"><div style="font-size:9.5px;color:${C.mute};text-transform:uppercase;letter-spacing:.05em;font-weight:700">${k} <span style="${TA};text-transform:none;letter-spacing:0">${ta}</span></div><div style="font-size:12.5px;font-weight:700;margin-top:1px">${v}</div></div>`
   const row = (en: string, ta: string, v: string, st = '') => `<tr><td style="padding:3.5px 0;${st}">${en} <span style="${TA};font-size:10px;color:${C.mute}">${ta}</span></td><td style="padding:3.5px 0;${nr};${st}">${v}</td></tr>`
@@ -102,13 +102,14 @@ function pdfPages(s: Sheet): string[] {
   return [p1, p2]
 }
 
-export async function downloadPdf(s: Sheet) {
+/** biz: business name from Settings → Business details. */
+export async function downloadPdf(s: Sheet, biz?: string) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
   try { await document.fonts.ready } catch { /* fonts are a nicety */ }
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true })
   const pw = pdf.internal.pageSize.getWidth()
   const ph = pdf.internal.pageSize.getHeight()
-  const parts = pdfPages(s)
+  const parts = pdfPages(s, biz)
   for (let i = 0; i < parts.length; i++) {
     const box = document.createElement('div')
     box.style.cssText = 'position:fixed;left:-12000px;top:0;z-index:-1'
@@ -129,4 +130,42 @@ export async function downloadPdf(s: Sheet) {
   }
   const name = `${s.no || 'trip-sheet'}_${String(s.vehicle || '').replace(/\s+/g, '')}.pdf`.replace(/_\.pdf$/, '.pdf')
   pdf.save(name)
+}
+
+/** A4 landscape PDF of a plain table (Reports). First row is the header; long tables run over pages. */
+export async function downloadTablePdf(title: string, sub: string, rows: (string | number | null | undefined)[][], file: string, biz = 'PalaniMurugan Transport') {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
+  try { await document.fonts.ready } catch { /* fonts are a nicety */ }
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4', compress: true })
+  const pw = pdf.internal.pageSize.getWidth()
+  const ph = pdf.internal.pageSize.getHeight()
+  const [head, ...body] = rows
+  const PER = 26
+  const pages = Math.max(1, Math.ceil(body.length / PER))
+  const cell = (v: unknown, th: boolean) => {
+    const n = typeof v === 'number'
+    const txt = n ? (Number.isInteger(v) ? (v as number).toLocaleString('en-IN') : (v as number).toFixed(2)) : esc(v)
+    return `<${th ? 'th' : 'td'} style="padding:5px 7px;border-bottom:1px solid #d6e3df;${th ? 'background:#eaf4f1;font-weight:700;text-align:left' : ''};${n ? 'text-align:right;font-variant-numeric:tabular-nums' : ''}">${txt}</${th ? 'th' : 'td'}>`
+  }
+  for (let i = 0; i < pages; i++) {
+    const part = body.slice(i * PER, (i + 1) * PER)
+    const html = `<div style="width:1123px;box-sizing:border-box;padding:24px 30px;background:#fff;color:#0f2b27;font-family:var(--font-body),'Segoe UI',sans-serif;font-size:12px">
+      <div style="display:flex;justify-content:space-between;border-bottom:2px solid #0f9d8a;padding-bottom:8px;margin-bottom:10px"><div><div style="font-size:19px;font-weight:800">${esc(title)}</div><div style="font-size:10.5px;color:#5d7570;font-weight:700">${esc(biz)} · ${esc(sub)}</div></div><div style="font-size:10.5px;color:#5d7570">Printed ${fmtDate(today())}</div></div>
+      <table style="border-collapse:collapse;width:100%"><thead><tr>${head.map((h) => cell(h, true)).join('')}</tr></thead><tbody>${part.map((r) => `<tr>${r.map((v) => cell(v, false)).join('')}</tr>`).join('')}</tbody></table></div>`
+    const box = document.createElement('div')
+    box.style.cssText = 'position:fixed;left:-12000px;top:0;z-index:-1'
+    box.innerHTML = html
+    document.body.appendChild(box)
+    const canvas = await html2canvas(box.firstElementChild as HTMLElement, { scale: 2, backgroundColor: '#ffffff', logging: false })
+    box.remove()
+    let w = pw
+    let h = (canvas.height * pw) / canvas.width
+    if (h > ph - 18) { w = (w * (ph - 18)) / h; h = ph - 18 }
+    if (i) pdf.addPage()
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, 0, w, h)
+    pdf.setFontSize(8)
+    pdf.setTextColor(120)
+    pdf.text(`Page ${i + 1} of ${pages}`, pw - 22, ph - 8, { align: 'right' })
+  }
+  pdf.save(file)
 }

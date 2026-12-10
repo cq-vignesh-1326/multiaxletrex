@@ -26,8 +26,18 @@ npm run lint
   (`GET /api/book`) into a ref, exposes `mutate(fn)` to change it in place, and debounces changed/removed
   documents to `POST /api/book/sync` (diffs each doc's stable JSON against what was last saved). It reloads
   on window focus when nothing is pending. Pages read `useBook().book` and re-render on `version`.
-- **Four collections** (`models/book.ts`): `sheets`, `people`, `vehicles`, `ledger`. Each doc is keyed by
-  `(company_id, doc_id)`; `doc_id` is the client-generated id. Sync replaces whole documents (last write wins).
+- **Nine collections** (`COLS` in `lib/convoy/types.ts`, schemas in `models/book.ts`): `sheets`, `people`, `vehicles`,
+  `ledger`, `parties`, `papers`, `services`, `entries` (Accounts), `settings` (one doc, id `main`). Each doc is keyed by
+  `(company_id, doc_id)`; `doc_id` is the client-generated id. Sync replaces whole documents.
+- **Conflicts:** every doc has a server `rev`. The client sends `base` per upsert; the server writes only if `rev`
+  still equals `base`, else returns the current copy, and the client merges field by field (`lib/convoy/merge.ts`)
+  and toasts when both people changed the same box. Unsent changes are kept in `localStorage['pm-pending:<user>']`
+  and retried every 15 s / when back online.
+- **Change history:** the sync route diffs old and new sheets (`lib/convoy/history.ts`) into the `History` model;
+  `GET /api/history/[sheetId]`. Photos (bills, papers) are shrunk on the device and stored in `Photo`
+  (`/api/photos`). Nightly backups: Vercel cron → `/api/cron/backup` (key in `lib/cronKey.ts`, same as the `?key=` in `vercel.json`; at most one per company per 20 h), last 14 in `Backup`.
+- **Settings** (`lib/convoy/settings.ts`): renamed expense heads / payment ways and the Office check list are written
+  into the shared `CATS`, `PMODES`, `OFFICE_CHECKS` arrays by `applySettings` (on load and on every `mutate`).
 - **Validation** (`lib/validators.ts`): numeric fields arrive as typed text and are normalised to `number | null`;
   the client tolerates both (`num()` in `lib/convoy/format.ts`).
 - **Domain logic** lives in `lib/convoy/` and is pure: `calc.ts` (sheet totals, driver settlement, report groups,
@@ -36,6 +46,8 @@ npm run lint
 - **Auth:** JWT in the http-only `authToken` cookie (`lib/auth.ts`). `withAuth(handler, { ownerOnly })` in
   `lib/middleware.ts` passes the token payload `{ userId, email, role, companyId }`. Roles: `owner`, `staff`.
   `POST /api/auth/setup` (header `x-superadmin-secret`) creates a company and its owner.
+  Roles: `owner`, `staff` (shown as "Office": cannot reopen, delete or change Settings), `viewer` ("View only").
+  The sync route checks the role from the database, not the token.
 - **Claude (optional):** `POST /api/ask` reads quick-add text (Haiku) or a bill photo (Opus) into entries
   (`lib/convoy/ask.ts`). Needs `ANTHROPIC_API_KEY`; `/api/auth/me` returns `ai`. Without it, or on failure, Fill uses
   `readQuick` in `smart.ts` and Scan bill is hidden.
@@ -51,6 +63,9 @@ npm run lint
   (`lib/convoy/finish.ts`) and all six Office check ticks (`checks`); a closed sheet is locked until Reopen.
 - Theme is per device (`localStorage['pm-theme']`: light | dark | auto), Light by default; set in `app/layout.tsx` before paint.
 - Untouched sheets (`isEmptySheet`) are removed when left, and on load if older than 12 hours.
+- Accounts income = one auto line per closed sheet (its balance, dated `closedAt`); reopening removes it.
+- Text size is per device (`localStorage['pm-text']`: normal | large | xl → `data-text`); about 15% larger at ≥1700 px.
+- Pages under `app/` may only export the page; shared pieces go in `components/convoy/`.
 
 ## Layout
 
@@ -59,5 +74,11 @@ npm run lint
 | `app/dashboard/page.tsx` | Overview |
 | `app/dashboard/sheets/` | Sheet list and `[id]` editor (`components/convoy/SheetEditor.tsx`) |
 | `app/dashboard/reports/page.tsx` | Group/sort/compare by vehicle, driver, month |
-| `app/dashboard/masters/page.tsx` | Drivers, cleaners, vehicles, office logins |
-| `components/convoy/` | Provider, shell, inputs (date picker, suggestions), drawers |
+| `app/dashboard/masters/page.tsx` | Drivers & vehicles (licence, balance across trips, driver ledger) |
+| `app/dashboard/parties/` | Party list and `[key]` party account (payments, WhatsApp statement) |
+| `app/dashboard/fleet/page.tsx` | Papers, service due, tyres |
+| `app/dashboard/accounts/page.tsx` | Business book: trip profit in, business costs out |
+| `app/dashboard/settings/page.tsx` | Screen, people and access, lists, backup/export, business details, reminders |
+| `app/dashboard/more/page.tsx` | Phone "More" menu |
+| `components/convoy/` | Provider, shell, inputs (date picker, suggestions), drawers, Cards (rent / driver pop-ups), Search (Ctrl K) |
+| `lib/convoy/` (new) | `parties`, `fleet`, `accounts`, `drivers`, `attention` (Overview), `xlsx` (Excel writer), `merge`, `history`, `settings` |

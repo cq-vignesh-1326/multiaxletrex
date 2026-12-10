@@ -38,9 +38,9 @@ function defaultSheet(all: Sheet[], openId: string | null) {
 }
 
 /** Opens Quick add from anywhere on the page, e.g. the Finish box's "Enter rent received". */
-export const openQuick = (type: QType) => window.dispatchEvent(new CustomEvent('pm-quick', { detail: type }))
+export const openQuick = (type: QType = 'diesel') => window.dispatchEvent(new CustomEvent('pm-quick', { detail: type }))
 
-export function QuickFab({ openId }: { openId: string | null }) {
+export function QuickFab({ openId, onSheet }: { openId: string | null; onSheet?: boolean }) {
   const [open, setOpen] = useState<QType | null>(null)
   useEffect(() => {
     const on = (e: Event) => setOpen((e as CustomEvent<QType>).detail || 'diesel')
@@ -49,7 +49,7 @@ export function QuickFab({ openId }: { openId: string | null }) {
   }, [])
   return (
     <>
-      <button type="button" className="fab" onClick={() => setOpen('diesel')} aria-label="Quick add / உடனே சேர்">
+      <button type="button" className={onSheet ? 'fab on-sheet' : 'fab'} onClick={() => setOpen('diesel')} aria-label="Quick add / உடனே சேர்">
         <span aria-hidden="true">+</span><span className="fab-t"><B en="Quick add" ta="உடனே சேர்" /></span>
       </button>
       {open && <QuickPane openId={openId} start={open} onClose={() => setOpen(null)} />}
