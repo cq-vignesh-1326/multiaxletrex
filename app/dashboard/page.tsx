@@ -3,13 +3,13 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { attention, grouped } from '@/lib/convoy/attention'
-import { calc, monthOf } from '@/lib/convoy/calc'
+import { calc, drivers, monthOf } from '@/lib/convoy/calc'
 import { isEmptySheet } from '@/lib/convoy/finish'
 import { fmtD, inr, monLbl, num, today } from '@/lib/convoy/format'
 import { avgMileage } from '@/lib/convoy/fleet'
 import { parties } from '@/lib/convoy/parties'
 import { useBook } from '@/components/convoy/BookProvider'
-import { B, Head, Plate, SecHead, StatusPill } from '@/components/convoy/ui'
+import { B, Head, Plate, StatusPill } from '@/components/convoy/ui'
 
 export default function OverviewPage() {
   const { book, setVehicleF, setMonthF } = useBook()
@@ -51,14 +51,15 @@ export default function OverviewPage() {
 
   const lines = grouped(attention(book))
   const shown = allWarn ? lines : lines.slice(0, 6)
-  const openSheets = R.filter(({ s }) => !s.closed).sort((a, b) => (b.s.from || '').localeCompare(a.s.from || '')).slice(0, 6)
+  // latest first (this list is "latest", so newest at the top)
+  const latest = [...R].sort((a, b) => (b.s.from || b.s.to || '').localeCompare(a.s.from || a.s.to || '') || (b.s.created || 0) - (a.s.created || 0)).slice(0, 4)
 
   const heads = ([
     ['Diesel', 'டீசல்', t.cat.diesel || 0], ['Toll', 'பாலம்', t.cat.toll || 0],
     ['Driver bata + commission', 'டிரைவர் படி + கமிஷன்', t.bata + t.comm],
     ['RTO & PC', 'ஆர்.டி.ஓ / பி.சி', (t.cat.rto || 0) + (t.cat.pc || 0)],
     ['Other expenses', 'இதர செலவு', (t.cat.other || 0) + (t.cat.extra || 0) + (t.cat.naka || 0)],
-    ['Loading & unloading', 'ஏற்று / இறக்கு கூலி', t.lu], ['Workshop', 'பட்டறை', t.cat.workshop || 0],
+    ['Loading & unloading', 'லோடிங் / அன்லோடிங்', t.lu], ['Workshop', 'பட்டறை', t.cat.workshop || 0],
   ] as [string, string, number][]).filter((h) => h[2] > 0).sort((a, b) => b[2] - a[2])
   const mx = Math.max(1, ...heads.map((h) => h[2]))
   const nTrucks = new Set(sheets.map((s) => s.vehicle).filter(Boolean)).size
@@ -72,27 +73,27 @@ export default function OverviewPage() {
       </Head>
       <section className="kpis">
         <div className="kpi">
-          <span className="kt"><B en="Rent" ta="வாடகை" /></span><span className="val c-green">{inr(t.rent)}</span>
-          <span className="note">{t.loads} <B en="loads" ta="லோடுகள்" /></span>
+          <span className="kt"><B en="Total rent" ta="மொத்த வாடகை" /></span><span className="val c-green">{inr(t.rent)}</span>
+          <span className="note">{t.loads} <B en="loads" ta="லோடு" /> · {sheets.length} <B en="trip sheets" ta="ஷீட்" /></span>
         </div>
         <div className="kpi">
-          <span className="kt"><B en="Expense" ta="செலவு" /></span><span className="val c-red">{inr(t.exp)}</span>
-          <span className="note">{t.rent ? Math.round((t.exp / t.rent) * 100) : 0}% <B en="of rent" ta="வாடகையில்" /> · <B en={`diesel ${t.exp ? Math.round((t.diesel / t.exp) * 100) : 0}%`} ta="டீசல்" /></span>
+          <span className="kt"><B en="Total expense" ta="மொத்த செலவு" /></span><span className="val c-red">{inr(t.exp)}</span>
+          <span className="note">{t.rent ? Math.round((t.exp / t.rent) * 100) : 0}% <B en="of rent" ta="வாடகையில்" /></span>
         </div>
         <div className="kpi">
-          <span className="kt"><B en="Profit" ta="லாபம்" /></span><span className={`val ${t.bal < 0 ? 'bad' : 'c-blue'}`}>{inr(t.bal)}</span>
-          <span className="note">{t.days ? <B en={`${inr(t.bal / t.days)} per day per truck`} ta="ஒரு நாள் ஒரு வண்டி" /> : '—'}</span>
+          <span className="kt"><B en="Balance" ta="பேலன்ஸ்" /></span><span className={`val ${t.bal < 0 ? 'bad' : 'c-blue'}`}>{inr(t.bal)}</span>
+          <span className="note"><B en="rent − expense" ta="வாடகை − செலவு" /></span>
         </div>
         <div className="kpi">
-          <span className="kt"><B en="Party pending" ta="பார்ட்டி பாக்கி" /></span>
-          {t.pending ? <span className="val c-orange">{inr(t.pending)}</span> : <span className="val ok">✓ <B en="All received" ta="முழுசா வந்தாச்சு" /></span>}
-          <span className="note">{t.pending ? <B en={`${owing.length} parties · oldest ${oldest} days`} ta="பார்ட்டி · பழையது" /> : <B en="No rent due" ta="பாக்கி இல்லை" />}</span>
+          <span className="kt"><B en="Rent pending" ta="வாடகை பெண்டிங்" /></span>
+          {t.pending ? <span className="val c-orange">{inr(t.pending)}</span> : <span className="val ok">✓</span>}
+          <span className="note">{t.pending ? <B en={`${owing.length} parties · oldest ${oldest} days`} ta="பார்ட்டி · பழையது" /> : <B en="All received" ta="முழுசா வந்தாச்சு" />}</span>
         </div>
       </section>
 
       <section className="ov-grid">
         <div className="panel">
-          <h2><B en={mon === today().slice(0, 7) ? 'Trucks this month' : `Trucks · ${monLbl(mon).split(' / ')[0]}`} ta="வண்டி வாரியாக" /><button type="button" className="link" style={{ marginLeft: 'auto' }} onClick={() => router.push('/dashboard/reports')}><B en="All reports" ta="ரிப்போர்ட்" /></button></h2>
+          <h2><B en={mon === today().slice(0, 7) ? 'Trucks this month' : `Trucks · ${monLbl(mon).split(' / ')[0]}`} ta="வண்டி வாரியாக" /></h2>
           {trucks.length ? (
             <div className="tblwrap">
               <table className="ov-t">
@@ -109,9 +110,9 @@ export default function OverviewPage() {
                         <td className="num">{inr(g.rent)}</td>
                         <td className={`num ${g.bal < 0 ? 'bad' : 'c-blue'}`}><b>{inr(g.bal)}</b></td>
                         <td className={`num ${low ? 'bad' : ''}`}>{kml ? kml.toFixed(2) : '—'}{low ? ' ↓' : ''}</td>
-                        <td>{g.open - g.settled > 0 ? <span className="pill warn">{g.open - g.settled} <B en="open" ta="திறந்தது" /></span>
+                        <td>{g.open - g.settled > 0 ? <span className="pill warn">{g.open - g.settled} <B en="open" ta="ஓப்பன்" /></span>
                           : g.open ? <span className="pill settled">✓ <B en="Settled" ta="செட்டில்" /></span>
-                            : <span className="pill closed">✓ <B en="All closed" ta="எல்லாம் மூடியது" /></span>}</td>
+                            : <span className="pill closed">✓ <B en="All closed" ta="எல்லாம் க்ளோஸ் ஆச்சு" /></span>}</td>
                       </tr>
                     )
                   })}
@@ -127,8 +128,9 @@ export default function OverviewPage() {
             <ul className="attn">
               {shown.map((a, i) => (
                 <li key={i} className={a.lvl} onClick={() => router.push(a.href)} role="link" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') router.push(a.href) }}>
-                  <i aria-hidden="true">{a.lvl === 'blue' ? 'i' : a.kind === 'mileage' ? '↓' : '!'}</i>
+                  <i className={`dot ${a.lvl === 'red' ? 'bad' : a.lvl === 'orange' ? 'warn' : 'info-s'}`} aria-hidden="true" />
                   <div><b><B en={a.en} ta={a.ta} /></b><span className="note">{a.sub}</span></div>
+                  <span className="link attn-go"><B en="Open →" ta="ஓப்பன்" /></span>
                 </li>
               ))}
             </ul>
@@ -140,22 +142,22 @@ export default function OverviewPage() {
       </section>
 
       <section className="grid2">
-        <div className="panel s-blue">
-          <SecHead icon="list" en="Open trip sheets" ta="திறந்த ஷீட்கள்" meta={R.filter(({ s }) => !s.closed).length} />
+        <div className="panel">
+          <h2><B en="Latest trip sheets" ta="கடைசி ஷீட்கள்" /></h2>
           <div className="mini">
-            {openSheets.length ? openSheets.map(({ s, r }) => (
+            {latest.length ? latest.map(({ s, r }) => (
               <button type="button" className="minicard" key={s.id} onClick={() => router.push(`/dashboard/sheets/${s.id}`)}>
                 <span className="mc-t"><b className="mono">{s.no || '—'}</b>{s.vehicle && <Plate reg={s.vehicle} />}<b className={`num ${r.balance < 0 ? 'bad' : 'c-blue'}`}>{inr(r.balance)}</b></span>
-                <span className="mc-b"><span className="note">{fmtD(s.from)} – {fmtD(s.to)} · {s.driver || '—'}</span><StatusPill s={s} r={r} /></span>
+                <span className="mc-b"><span className="note">{fmtD(s.from)} – {fmtD(s.to)} · {drivers(s) || '—'}</span><StatusPill s={s} r={r} /></span>
               </button>
-            )) : <div className="empty"><B en="No open trip sheets." ta="திறந்த ஷீட் இல்லை." /></div>}
+            )) : <div className="empty"><B en="No trip sheets yet." ta="இன்னும் ஷீட் இல்லை." /></div>}
           </div>
-          <div className="secfoot"><button type="button" className="link" onClick={() => { setVehicleF(''); router.push('/dashboard/sheets') }}><B en="All trip sheets →" ta="எல்லாம் பார்" /></button></div>
+          <div className="secfoot"><button type="button" className="link" onClick={() => { setVehicleF(''); router.push('/dashboard/sheets') }}><B en="All trip sheets →" ta="எல்லா ஷீட்" /></button></div>
         </div>
-        <div className="panel s-red">
-          <SecHead icon="receipt" en="Where the money went" ta="செலவு விவரம்" />
+        <div className="panel">
+          <h2><B en="Where the money went" ta="எதில் செலவு" /></h2>
           <div className="bars">
-            {heads.length ? heads.map((h) => (
+            {heads.length ? heads.slice(0, 3).map((h) => (
               <div className="barrow" key={h[0]}>
                 <span>{h[0]}<br /><span className="ta">{h[1]}</span></span>
                 <div className="track"><span style={{ width: `${(h[2] / mx) * 100}%` }} /></div>
@@ -163,6 +165,7 @@ export default function OverviewPage() {
               </div>
             )) : <div className="note"><B en="No expenses yet." ta="செலவு இல்லை." /></div>}
           </div>
+          <div className="secfoot"><button type="button" className="link" onClick={() => router.push('/dashboard/reports')}><B en="Full report →" ta="முழு ரிப்போர்ட்" /></button></div>
         </div>
       </section>
     </>

@@ -54,7 +54,7 @@ export default function SettingsPage() {
             <ThemeSwitch />
             <span className="note"><B en="Text size" ta="எழுத்து அளவு" /></span>
             <TextSizeSwitch />
-            <span className="note"><B en="Saved on this device only" ta="இந்த டிவைஸில் மட்டும் சேவ்" /></span>
+            <span className="note"><i className="dot warn" aria-hidden="true" /> <B en="Saved on this device only" ta="இந்த டிவைஸில் மட்டும் சேவ்" /></span>
           </div>
         </section>
 
@@ -88,7 +88,7 @@ export default function SettingsPage() {
         <section className="panel">
           <h2><B en="Reminders" ta="நினைவூட்டல்" /></h2>
           <div className="set-b">
-            {([['papers', 'Papers expiring — days before', 'பேப்பர் முடியும் முன் (நாள்)'], ['party', 'Party rent pending — after days', 'பார்ட்டி பாக்கி (நாள் கழித்து)'], ['mileage', 'Mileage drop alert — % below usual', 'மைலேஜ் குறைவு %']] as const).map(([k, en, ta]) => (
+            {([['papers', 'Papers expiring — days before', 'பேப்பர் முடியும் முன் (நாள்)'], ['party', 'Party rent pending — after days', 'பார்ட்டி பெண்டிங் (நாள் கழித்து)'], ['mileage', 'Mileage drop alert — % below usual', 'மைலேஜ் குறைவு %']] as const).map(([k, en, ta]) => (
               <div className="f row-f" key={k}>
                 <label htmlFor={'rm-' + k}>{en} <span className="ta">{ta}</span></label>
                 <input id={'rm-' + k} className="n" inputMode="numeric" defaultValue={st.remind[k]} key={st.remind[k]} readOnly={!can.owner}
@@ -133,7 +133,7 @@ function ListEditor({ k, st, readOnly, onClose, save }: { k: ListKey; st: Settin
   return (
     <Modal label={title[k][0]} onClose={onClose} wide>
       <h3><B en={title[k][0]} ta={title[k][1]} /></h3>
-      {k === 'office' && <p className="note"><B en="Ticks already on sheets stay with their item. Closed sheets are not changed." ta="மூடிய ஷீட் மாறாது." /></p>}
+      {k === 'office' && <p className="note"><B en="Ticks already on sheets stay with their item. Closed sheets are not changed." ta="க்ளோஸ் ஆன ஷீட் மாறாது." /></p>}
       {k === 'cats' && <p className="note"><B en="Rename a head, or hide it from “More expenses” on new sheets. Amounts already entered stay." ta="பெயர் மாற்றலாம் அல்லது மறைக்கலாம்." /></p>}
       <div className="led">
         {items.map((x, i) => (
@@ -152,7 +152,7 @@ function ListEditor({ k, st, readOnly, onClose, save }: { k: ListKey; st: Settin
       </div>
       {!fixed && !readOnly && <button type="button" className="ghost" onClick={() => setItems((l) => [...l, { k: k === 'office' ? 'c' + uid() : uid(), en: '', ta: '' }])}>+ <B en="Add" ta="சேர்" /></button>}
       <div className="m-acts">
-        <button type="button" className="ghost" onClick={onClose}><B en={readOnly ? 'Close' : 'Cancel'} ta="மூடு" /></button>
+        <button type="button" className="ghost" onClick={onClose}><B en={readOnly ? 'Close' : 'Cancel'} ta="க்ளோஸ்" /></button>
         {!readOnly && <button type="button" className="btn" onClick={apply}><B en="Save" ta="சேவ்" /></button>}
       </div>
     </Modal>
@@ -198,7 +198,7 @@ function People() {
   }
   const rows: [string, string, string, string][] = [
     ['owner', 'Owner', 'everything, reopen closed sheets, delete', 'எல்லாம்'],
-    ['staff', 'Office', 'enter and settle, cannot reopen or delete', 'போடலாம், செட்டில், மூடலாம்'],
+    ['staff', 'Office', 'enter and settle, cannot reopen or delete', 'போடலாம், செட்டில், க்ளோஸ் செய்யலாம்'],
     ['viewer', 'View only', 'see reports and sheets', 'பார்க்க மட்டும்'],
   ]
   return (
@@ -291,7 +291,7 @@ function Backup() {
       <h2><B en="Backup and export" ta="பேக்கப்" /></h2>
       <ul className="set-l">
         <li><span><B en="Online backup every night" ta="ஒவ்வொரு இரவும் ஆன்லைன் பேக்கப்" /></span>
-          <b className={nightly?.on ? 'ok' : 'warn'}>{!can.owner ? '' : !nightly ? '…' : !nightly.on ? <B en="Not set up" ta="இன்னும் இல்லை" /> : last ? <>✓ On · last {new Date(last.at).toLocaleString('en-IN', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</> : <>✓ On · <B en="first one tonight" ta="இன்று இரவு" /></>}</b>
+          <b className={nightly?.on ? 'ok' : 'warn'}>{!can.owner ? '' : !nightly ? '…' : !nightly.on ? <B en="Not set up" ta="இன்னும் இல்லை" /> : last ? <>✓ On · last {(() => { const d = new Date(last.at); const p = (n: number) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}` })()}</> : <>✓ On · <B en="first one tonight" ta="இன்று இரவு" /></>}</b>
         </li>
         <li><span><B en="Works without internet, sends when back online" ta="இன்டர்நெட் இல்லாமலும் வேலை செய்யும்" /></span><b className={offline ? 'warn' : 'ok'}>{offline ? <B en="Offline now" ta="இப்போது இல்லை" /> : '✓ On'}</b></li>
       </ul>
@@ -322,10 +322,10 @@ function Backup() {
       <div className="err" role="alert" style={{ padding: '0 18px' }}>{err}</div>
       {can.owner && (
         <div className="secfoot">
-          <ConfirmButton onConfirm={() => { mutate((b) => { b.sheets = b.sheets.filter((s) => s.closed) }); toast('Open sheets deleted / நீக்கப்பட்டது') }}>
-            <B en="Delete all open trip sheets" ta="எல்லா திறந்த ஷீட்டும் நீக்கு" />
+          <ConfirmButton onConfirm={() => { mutate((b) => { b.sheets = b.sheets.filter((s) => s.closed) }); toast('Open sheets deleted / டெலீட் ஆனது') }}>
+            <B en="Delete all open trip sheets" ta="எல்லா ஓப்பன் ஷீட்டும் டெலீட்" />
           </ConfirmButton>
-          <span className="note"><B en="Closed sheets are kept." ta="மூடிய ஷீட் இருக்கும்." /></span>
+          <span className="note"><B en="Closed sheets are kept." ta="க்ளோஸ் ஆன ஷீட் இருக்கும்." /></span>
         </div>
       )}
       {pendingRestore && (
@@ -333,7 +333,7 @@ function Backup() {
           <h3><B en="Replace everything?" ta="எல்லாம் மாற்றவா?" /></h3>
           <p className="note"><B en={`${pendingRestore.name}: ${(pendingRestore.d.sheets as unknown[]).length} trip sheets. Restore replaces everything in the book (download a backup first if unsure).`} ta="ரீஸ்டோர் செய்தால் இப்போதைய கணக்கு எல்லாம் மாறும்." /></p>
           <div className="m-acts">
-            <button type="button" className="ghost" onClick={() => setPendingRestore(null)}><B en="Cancel" ta="ரத்து" /></button>
+            <button type="button" className="ghost" onClick={() => setPendingRestore(null)}><B en="Cancel" ta="கேன்சல்" /></button>
             <button type="button" className="btn" onClick={restore}><B en="Yes, replace" ta="ஆம், மாற்று" /></button>
           </div>
         </Modal>

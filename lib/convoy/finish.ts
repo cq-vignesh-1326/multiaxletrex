@@ -1,7 +1,7 @@
 // Finishing a trip sheet: the app's own checks, the office's ticks, sheet status and empty sheets. Pure functions.
 import { calc, type SheetCalc } from './calc'
 import { CATS } from './constants'
-import { fmtD, inr, nf, num } from './format'
+import { fmtDate, inr, nf, num } from './format'
 import type { Sheet } from './types'
 
 export type AppKey = 'rent' | 'settled' | 'amounts' | 'dates' | 'km'
@@ -20,7 +20,7 @@ export function appChecks(s: Sheet, r: SheetCalc = calc(s)): AppCheck[] {
     const left = num(l.rent) - (l.payments || []).reduce((a, p) => a + num(p.amount), 0)
     if (num(l.rent) && left > 0) {
       const route = l.from || l.to ? ` (${l.from || '—'} → ${l.to || '—'})` : ''
-      due.push(`Load ${i + 1}${route}: ${inr(left)} due / லோடு ${i + 1}: ${inr(left)} பாக்கி`)
+      due.push(`Load ${i + 1}${route}: ${inr(left)} due / லோடு ${i + 1}: ${inr(left)} பெண்டிங்`)
     }
   })
 
@@ -41,12 +41,12 @@ export function appChecks(s: Sheet, r: SheetCalc = calc(s)): AppCheck[] {
       detail: [s.settled ? 'Done / முடிந்தது' : r.settle > 0 ? `Pay driver ${inr(r.settle)} and settle / டிரைவருக்கு கொடுத்து செட்டில் செய்யவும்`
         : r.settle < 0 ? `Driver returns ${inr(-r.settle)}, then settle / டிரைவர் திருப்பி தந்த பின் செட்டில் செய்யவும்`
           : 'Mark the driver account settled / டிரைவர் கணக்கை செட்டில் செய்யவும்'] },
-    { k: 'amounts', en: 'Every money line has an amount', ta: 'எல்லா வரியிலும் தொகை உள்ளது', ok: !blank,
-      detail: [blank ? `${blank} line${blank > 1 ? 's' : ''} with details but no amount / தொகை இல்லாத வரி` : 'No blank amounts / காலி தொகை இல்லை'] },
+    { k: 'amounts', en: 'Every money line has an amount', ta: 'எல்லா வரியிலும் அமௌண்ட் உள்ளது', ok: !blank,
+      detail: [blank ? `${blank} line${blank > 1 ? 's' : ''} with details but no amount / அமௌண்ட் இல்லாத வரி` : 'No blank amounts / காலி அமௌண்ட் இல்லை'] },
     { k: 'dates', en: 'Trip dates entered', ta: 'டிரிப் தேதி போட்டாச்சு', ok: !!(s.from && s.to),
-      detail: [s.from && s.to ? `${fmtD(s.from)} – ${fmtD(s.to)}` : !s.from ? 'From date missing / ஆரம்ப தேதி இல்லை' : 'To date missing / முடிவு தேதி இல்லை'] },
+      detail: [s.from && s.to ? `${fmtDate(s.from)} – ${fmtDate(s.to)}` : !s.from ? 'Start date missing / ஸ்டார்ட் தேதி இல்லை' : 'End date missing / எண்ட் தேதி இல்லை'] },
     { k: 'km', en: 'Km readings OK', ta: 'கி.மீ சரி', ok: !kmBad,
-      detail: [kmBad ? `End km ${nf(ek)} is less than start ${nf(sk)} / முடிவு கி.மீ குறைவு` : r.km ? `${nf(r.km)} km` : 'No km entered / கி.மீ போடவில்லை'] },
+      detail: [kmBad ? `End km ${nf(ek)} is less than start ${nf(sk)} / எண்ட் கி.மீ குறைவு` : r.km ? `${nf(r.km)} km` : 'No km entered / கி.மீ போடவில்லை'] },
   ]
 }
 
@@ -56,7 +56,7 @@ export const DEFAULT_OFFICE_CHECKS: { k: string; en: string; ta: string }[] = [
   { k: 'toll', en: 'Toll matches the FASTag statement', ta: 'பாலம் (டோல்), FASTag ஸ்டேட்மென்ட்டோடு சரி' },
   { k: 'receipts', en: 'RTO, PC, checkpost and other receipts collected', ta: 'RTO, PC, நாக்கா ரசீது எல்லாம் வாங்கியாச்சு' },
   { k: 'driver', en: 'Driver agreed the account and money handed over', ta: 'டிரைவர் கணக்கை ஒத்துக்கிட்டார், பணம் கொடுத்தாச்சு' },
-  { k: 'paper', en: 'Paper trip sheet filed (paper sheet no. matches)', ta: 'பேப்பர் ஷீட் ஃபைலில் வைத்தாச்சு' },
+  { k: 'paper', en: 'Paper memo filed (memo number matches)', ta: 'மெமோ பேப்பர் ஃபைலில் வைத்தாச்சு' },
 ]
 /** The Office check items in use; the owner can edit them in Settings (applySettings fills this list). */
 export const OFFICE_CHECKS: { k: string; en: string; ta: string }[] = DEFAULT_OFFICE_CHECKS.map((c) => ({ ...c }))

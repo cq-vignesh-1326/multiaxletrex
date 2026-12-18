@@ -50,14 +50,14 @@ export default function PartyPage({ params }: { params: { key: string } }) {
       <section className="kpis">
         <div className="kpi"><span className="kt"><B en="Total rent" ta="மொத்த வாடகை" /></span><span className="val c-green">{inr(a.rent)}</span><span className="note">{a.loads.length} <B en="loads" ta="லோடு" /></span></div>
         <div className="kpi"><span className="kt"><B en="Received" ta="வந்தது" /></span><span className="val">{inr(a.got)}</span><span className="note">{ways || '—'}</span></div>
-        <div className={`kpi ${a.due ? 'k-warn' : ''}`}><span className="kt"><B en="Pending" ta="பாக்கி" /></span>{a.due ? <span className="val c-orange">{inr(a.due)}</span> : <span className="val ok">✓</span>}<span className="note">{a.due ? <B en={`Oldest ${a.oldest} days`} ta="பழையது" /> : <B en="Nothing due" ta="பாக்கி இல்லை" />}</span></div>
+        <div className={`kpi ${a.due ? 'k-warn' : ''}`}><span className="kt"><B en="Pending" ta="பெண்டிங்" /></span>{a.due ? <span className="val c-orange">{inr(a.due)}</span> : <span className="val ok">✓</span>}<span className="note">{a.due ? <B en={`Oldest ${a.oldest} days`} ta="பழையது" /> : <B en="Nothing due" ta="பெண்டிங் இல்லை" />}</span></div>
         <div className="kpi"><span className="kt"><B en="Usually pays in" ta="பொதுவாக" /></span><span className="val c-blue">{a.usual != null ? <B en={`${a.usual} days`} ta="நாள்" /> : '—'}</span><span className="note"><B en="after the load date" ta="லோடு தேதியிலிருந்து" /></span></div>
       </section>
       <section className="panel">
         <h2><B en="Loads and payments" ta="லோடு / பணம்" />
           <span className="chips" style={{ marginLeft: 'auto' }}>
             <button type="button" className={!only ? 'on' : ''} onClick={() => setOnly(false)}><B en="All" ta="எல்லாம்" /> <b>{a.loads.length}</b></button>
-            <button type="button" className={only ? 'on' : ''} onClick={() => setOnly(true)}><B en="Pending" ta="பாக்கி" /> <b>{a.loads.filter((l) => l.due).length}</b></button>
+            <button type="button" className={only ? 'on' : ''} onClick={() => setOnly(true)}><B en="Pending" ta="பெண்டிங்" /> <b>{a.loads.filter((l) => l.due).length}</b></button>
           </span>
         </h2>
         <div className="tblwrap">
@@ -71,7 +71,7 @@ export default function PartyPage({ params }: { params: { key: string } }) {
                   <td>{l.load.from || '—'} → {l.load.to || '—'}</td>
                   <td className="num">{inr(l.rent)}</td>
                   <td className="num"><RentPop s={l.sheet} load={l.i}><span>{inr(l.got)}</span></RentPop></td>
-                  <td>{l.due ? <span className="pill warn"><B en={`Due ${inr(l.due)} · ${l.days} days`} ta="பாக்கி" /></span>
+                  <td>{l.due ? <span className="pill warn"><B en={`Due ${inr(l.due)} · ${l.days} days`} ta="பெண்டிங்" /></span>
                     : l.got > l.rent ? <span className="pill info"><B en={`Extra ${inr(l.got - l.rent)}`} ta="கூடுதல்" /></span>
                       : <span className="pill settled">✓ <B en="Paid" ta="வந்தாச்சு" /></span>}</td>
                 </tr>
@@ -81,7 +81,7 @@ export default function PartyPage({ params }: { params: { key: string } }) {
               <td colSpan={3}><B en="Total" ta="மொத்தம்" /></td>
               <td className="num">{inr(rows.reduce((x, l) => x + l.rent, 0))}</td>
               <td className="num">{inr(rows.reduce((x, l) => x + l.got, 0))}</td>
-              <td>{a.due ? <b className="warn"><B en={`${inr(a.due)} pending`} ta="பாக்கி" /></b> : <span className="ok">✓</span>}</td>
+              <td>{a.due ? <b className="warn"><B en={`${inr(a.due)} pending`} ta="பெண்டிங்" /></b> : <span className="ok">✓</span>}</td>
             </tr></tfoot>
           </table>
         </div>
@@ -119,7 +119,7 @@ function PayForm({ loads, onClose, onSave }: { loads: PL[]; onClose: () => void;
     <Modal label="Payment received" onClose={onClose}>
       <h3><B en="Payment received" ta="பணம் வந்தது" /></h3>
       <p className="note"><B en="Saved on the trip sheet's load — the same payment shows in both places." ta="டிரிப் ஷீட்டில் சேவ் ஆகும்." /></p>
-      {!loads.length ? <div className="note"><B en="No open load is waiting for rent." ta="பாக்கி லோடு இல்லை." /></div> : <>
+      {!loads.length ? <div className="note"><B en="No open load is waiting for rent." ta="பெண்டிங் லோடு இல்லை." /></div> : <>
         <div className="f"><label htmlFor="pp-l"><B en="Load" ta="லோடு" /></label>
           <select id="pp-l" value={li} onChange={(e) => { setLi(+e.target.value); setAmount(String(loads[+e.target.value].due)) }}>
             {loads.map((x, i) => <option key={i} value={i}>{`${x.sheet.no || x.sheet.vehicle} · L${x.i + 1} · ${x.load.from || '—'} → ${x.load.to || '—'} · due ${inr(x.due)}`}</option>)}
@@ -129,11 +129,11 @@ function PayForm({ loads, onClose, onSave }: { loads: PL[]; onClose: () => void;
         <div className="f"><label htmlFor="pp-m"><B en="Way" ta="எப்படி வந்தது" /></label>
           <select id="pp-m" value={mode} onChange={(e) => setMode(e.target.value as PayMode)}>{PMODES.map((m) => <option key={m[0]} value={m[0]}>{T(m[1], m[2])}</option>)}</select>
         </div>
-        <div className="f"><label htmlFor="pp-a"><B en="Amount" ta="தொகை" /></label><input id="pp-a" className="n big-n" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+        <div className="f"><label htmlFor="pp-a"><B en="Amount" ta="அமௌண்ட்" /></label><input id="pp-a" className="n big-n" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
         <div className="f"><label htmlFor="pp-n"><B en="Remark (cheque no., bank…)" ta="குறிப்பு" /></label><input id="pp-n" value={note} onChange={(e) => setNote(e.target.value)} /></div>
       </>}
       <div className="m-acts">
-        <button type="button" className="ghost" onClick={onClose}><B en="Cancel" ta="ரத்து" /></button>
+        <button type="button" className="ghost" onClick={onClose}><B en="Cancel" ta="கேன்சல்" /></button>
         {l && <button type="button" className="btn" disabled={!num(amount)} onClick={() => onSave(l, { date, mode, amount: num(amount), note: note.trim() })}><B en="Save" ta="சேவ்" /></button>}
       </div>
     </Modal>

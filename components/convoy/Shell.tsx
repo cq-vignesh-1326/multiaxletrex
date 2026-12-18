@@ -15,7 +15,7 @@ export const NAV: { href: string; en: string; ta: string; phone?: string }[] = [
   { href: '/dashboard/sheets', en: 'Trip sheets', ta: 'டிரிப் ஷீட்', phone: 'Trips' },
   { href: '/dashboard/parties', en: 'Parties', ta: 'பார்ட்டி கணக்கு', phone: 'Parties' },
   { href: '/dashboard/masters', en: 'Drivers & vehicles', ta: 'டிரைவர் & வண்டி' },
-  { href: '/dashboard/fleet', en: 'Fleet care', ta: 'வண்டி பராமரிப்பு' },
+  { href: '/dashboard/fleet', en: 'Fleet care', ta: 'வண்டி மெயின்டனன்ஸ்' },
   { href: '/dashboard/reports', en: 'Reports', ta: 'ரிப்போர்ட்' },
   { href: '/dashboard/accounts', en: 'Accounts', ta: 'வரவு செலவு' },
 ]

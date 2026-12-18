@@ -42,7 +42,7 @@ export default function FleetPage() {
 
   return (
     <>
-      <Head title={<B en="Fleet care" ta="வண்டி பராமரிப்பு" />} sub={<B en={`${regs.length} trucks · papers, service and tyres`} ta="பேப்பர், சர்வீஸ், டயர்" />}>
+      <Head title={<B en="Fleet care" ta="வண்டி மெயின்டனன்ஸ்" />} sub={<B en={`${regs.length} trucks · papers, service and tyres`} ta="பேப்பர், சர்வீஸ், டயர்" />}>
         {can.edit && <>
           <button type="button" className="ghost" onClick={() => setSvc(blankSvc('tyre'))}>+ <B en="Tyre" ta="டயர்" /></button>
           <button type="button" className="btn" onClick={() => setSvc(blankSvc('service'))}>+ <B en="Service" ta="சர்வீஸ்" /></button>
@@ -138,7 +138,7 @@ function PaperForm({ reg, kind, readOnly, onClose, onSave }: { reg: string; kind
       <div className="f"><label htmlFor="pa-u"><B en="Valid until" ta="கடைசி தேதி" /></label>{readOnly ? <b>{fmtDate(until)}</b> : <DateInput id="pa-u" value={until} onChange={setUntil} label="Valid until" />}</div>
       <div className="f"><span className="note"><B en="Photo of the paper" ta="பேப்பர் போட்டோ" /></span><Photos ids={photos} onChange={setPhotos} readOnly={readOnly} label={k[1]} /></div>
       <div className="m-acts">
-        <button type="button" className="ghost" onClick={onClose}><B en={readOnly ? 'Close' : 'Cancel'} ta="மூடு" /></button>
+        <button type="button" className="ghost" onClick={onClose}><B en={readOnly ? 'Close' : 'Cancel'} ta="க்ளோஸ்" /></button>
         {!readOnly && <button type="button" className="btn" disabled={!until} onClick={() => onSave(until, photos)}><B en="Save" ta="சேவ்" /></button>}
       </div>
     </Modal>
@@ -164,8 +164,8 @@ function SvcForm({ init, regs, odo, readOnly, isNew, onClose, onSave, onDelete }
       {!tyre && <div className="f"><label htmlFor="sv-nd"><B en="or next service date" ta="அடுத்த தேதி" /></label><DateInput id="sv-nd" value={v.nextDate} onChange={(d) => setV({ ...v, nextDate: d })} label="Next date" /></div>}
       {fld('note', tyre ? 'Brand / note' : 'Note', 'குறிப்பு')}
       <div className="m-acts">
-        {!readOnly && !isNew && <ConfirmButton onConfirm={onDelete}><B en="Delete" ta="நீக்கு" /></ConfirmButton>}
-        <button type="button" className="ghost" onClick={onClose}><B en={readOnly ? 'Close' : 'Cancel'} ta="மூடு" /></button>
+        {!readOnly && !isNew && <ConfirmButton onConfirm={onDelete}><B en="Delete" ta="டெலீட்" /></ConfirmButton>}
+        <button type="button" className="ghost" onClick={onClose}><B en={readOnly ? 'Close' : 'Cancel'} ta="க்ளோஸ்" /></button>
         {!readOnly && <button type="button" className="btn" disabled={!v.vehicle} onClick={() => onSave(v)}><B en="Save" ta="சேவ்" /></button>}
       </div>
     </Modal>

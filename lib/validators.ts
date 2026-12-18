@@ -82,7 +82,7 @@ export const ServiceDocSchema = z.object({
   id, kind: z.enum(['service', 'tyre']).catch('service'), vehicle: str(40), date: str(10), work: str(200), km: numish, nextKm: numish, nextDate: str(10), note: str(),
 })
 export const EntryDocSchema = z.object({
-  id, date: str(10), dir: z.enum(['in', 'out']), head: str(60), amount: numish, from: str(60), vehicle: str(40), note: str(),
+  id, date: str(10), dir: z.enum(['in', 'out', 'own-in', 'own-out']), head: str(60), amount: numish, from: str(60), vehicle: str(40), note: str(),
   repeat: z.boolean().optional(), until: str(7), photos,
 })
 const names = z.record(z.string().max(20), z.object({ en: str(120).optional(), ta: str(120).optional(), hide: z.boolean().optional() })).catch({})

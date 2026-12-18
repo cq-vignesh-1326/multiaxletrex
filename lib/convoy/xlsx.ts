@@ -2,7 +2,7 @@
 // An .xlsx file is a zip of XML parts; the zip here is "stored" (not compressed).
 import { calc } from './calc'
 import { CATS } from './constants'
-import { num } from './format'
+import { fmtDate, num } from './format'
 import type { Book } from './types'
 
 export type Cell = string | number | null | undefined
@@ -17,6 +17,8 @@ function sheetXml(rows: Cell[][]) {
     const st = ri === 0 ? ' s="1"' : ''
     if (v == null || v === '') return ''
     if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`
+    // every date as dd/mm/yyyy
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) v = fmtDate(v)
     return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`
   }).join('')}</row>`).join('')
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>${body}</sheetData></worksheet>`
@@ -85,7 +87,7 @@ const n = (v: unknown) => (v == null || v === '' ? null : num(v))
 /** Everything in the book, one tab per kind of record. */
 export function bookSheets(b: Book): XSheet[] {
   const sorted = [...b.sheets].sort((x, y) => (x.from || '').localeCompare(y.from || '') || (x.no || '').localeCompare(y.no || ''))
-  const trip: XSheet = { name: 'Trip sheets', rows: [['Sheet', 'Truck', 'Paper no.', 'Driver', 'Driver 2', 'Cleaner', 'From', 'To', 'Start km', 'End km', 'Km', 'Litres', 'km/L', 'Rent', 'Expense', 'Balance', 'Rent due', 'Driver: pay (+) / returns (−)', 'Driver settled', 'Settled on', 'Closed', 'Closed on', 'Closed by']] }
+  const trip: XSheet = { name: 'Trip sheets', rows: [['Sheet', 'Truck', 'Memo no.', 'Driver 1', 'Driver 2', 'Cleaner', 'From', 'To', 'Start km', 'End km', 'Km', 'Litres', 'km/L', 'Rent', 'Expense', 'Balance', 'Rent due', 'Driver: pay (+) / returns (−)', 'Driver settled', 'Settled on', 'Closed', 'Closed on', 'Closed by']] }
   const loads: XSheet = { name: 'Loads', rows: [['Sheet', 'Load', 'Date', 'From', 'To', 'Party', 'Goods', 'Tons', '₹ per ton', 'Rent', 'Received', 'Due', 'Loading', 'Unloading']] }
   const pays: XSheet = { name: 'Rent payments', rows: [['Sheet', 'Load', 'Party', 'Date', 'Way', 'Amount', 'Remark']] }
   const diesel: XSheet = { name: 'Diesel', rows: [['Sheet', 'Truck', 'Date', 'Pump / place', 'Litres', 'Rate', 'Amount', 'Paid by']] }
@@ -93,7 +95,7 @@ export function bookSheets(b: Book): XSheet[] {
   const adv: XSheet = { name: 'Advances', rows: [['Sheet', 'Driver', 'Date', 'Mode', 'Note', 'Amount']] }
   sorted.forEach((s) => {
     const r = calc(s)
-    trip.rows.push([s.no, s.vehicle, s.paperNo, s.driver, s.driver2, s.cleaner, s.from, s.to, n(s.startKm), n(s.endKm), r.km || null, r.litres || null, r.mileage ? +r.mileage.toFixed(2) : null,
+    trip.rows.push([s.no, s.vehicle, s.paperNo, s.driver ? 'D1 ' + s.driver : '', s.driver2 ? 'D2 ' + s.driver2 : '', s.cleaner, s.from, s.to, n(s.startKm), n(s.endKm), r.km || null, r.litres || null, r.mileage ? +r.mileage.toFixed(2) : null,
       r.rent, r.expense, r.balance, r.pending, Math.round(r.settle), s.settled ? 'Yes' : 'No', s.settledAt, s.closed ? 'Yes' : 'No', s.closedAt, s.closedBy])
     s.loads.forEach((l, i) => {
       const got = (l.payments || []).reduce((a, p) => a + num(p.amount), 0)

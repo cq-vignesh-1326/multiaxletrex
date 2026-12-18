@@ -147,11 +147,15 @@ export interface Service {
   note: string
 }
 
+export type EntryDir = 'in' | 'out' | 'own-in' | 'own-out'
+
 /** Business book line (Accounts): income other than trips, or a business expense. */
 export interface Entry {
   id: string
   date: string
-  dir: 'in' | 'out'
+  /** in: other income · out: expense · own-in / own-out: owner money put in / taken out (never income or expense).
+   *  An adjustment is in (+, adds to income) or out (−, adds to expense) with head 'adjust'. */
+  dir: EntryDir
   head: string
   amount: Numish
   /** cash, or a bank account / wallet name */

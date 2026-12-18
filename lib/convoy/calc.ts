@@ -1,5 +1,5 @@
 import { CATS, OTHER_CATS } from './constants'
-import { fmtD, inr, monLbl, nf, num, uid } from './format'
+import { fmtDate, fmtRange, inr, monLbl, nf, num, uid } from './format'
 import type { CatKey, Line, Sheet } from './types'
 
 export type DriverItem = [en: string, ta: string, amount: number]
@@ -95,8 +95,8 @@ function calcSheet(s: Sheet): SheetCalc {
   if (s.commBy === 'driver' && comm) d.push(['Commission', 'கமிஷன்', comm])
   if (bata) d.push(['Driver bata', 'டிரைவர் படி', bata])
   if (cleanerBata) d.push(['Cleaner bata', 'கிளீனர் படி', cleanerBata])
-  if (s.loadBy === 'driver' && loading) d.push(['Loading', 'ஏற்றுக்கூலி', loading])
-  if (s.unloadBy === 'driver' && unloading) d.push(['Unloading', 'இறக்குக்கூலி', unloading])
+  if (s.loadBy === 'driver' && loading) d.push(['Loading', 'லோடிங்', loading])
+  if (s.unloadBy === 'driver' && unloading) d.push(['Unloading', 'அன்லோடிங்', unloading])
   OTHER_CATS.forEach((c) => { if (catDriver[c.k]) d.push([c.en, c.ta, catDriver[c.k]]) })
   if (num(s.driverExtra)) d.push(['Extra to driver', 'டிரைவருக்கு கூடுதல்', num(s.driverExtra)])
   const driverSpent = d.reduce((a, x) => a + x[2], 0)
@@ -206,39 +206,116 @@ export function suggestions(sheets: Sheet[]): Record<string, string[]> {
   return out
 }
 
+// ---------- order, drivers, route ----------
+/** Sheet lists: truck plate A→Z, then sheet number 001, 002 …; sheets with no number go last. */
+export function byNumber(a: Sheet, b: Sheet) {
+  if (!a.no !== !b.no) return a.no ? -1 : 1
+  return (a.vehicle || '').localeCompare(b.vehicle || '') || (a.no || '').localeCompare(b.no || '', undefined, { numeric: true }) || (a.created || 0) - (b.created || 0)
+}
+/** "D1 Murugasen P · D2 Balaji" */
+export const drivers = (s: Pick<Sheet, 'driver' | 'driver2'>, sep = ' · ') =>
+  [s.driver ? 'D1 ' + s.driver : '', s.driver2 ? 'D2 ' + s.driver2 : ''].filter(Boolean).join(sep)
+/** Whole route: first place, then every drop — "Salem → Punjab → Agra → Salem" */
+export const routeFull = (s: Sheet) => (s.loads.length ? [s.loads[0].from, ...s.loads.map((l) => l.to)].filter(Boolean).join(' → ') : '')
+export const loadRoute = (l: { from: string; to: string }) => (l.from || l.to ? `${l.from || '—'} → ${l.to || '—'}` : '—')
+
+/** Rent the driver collected, one line per payment: which load, route, date, RENT or COMM (remark has "comm"). */
+export interface DrvCollect { load: number; route: string; date: string; amount: number; comm: boolean; note: string }
+export function drvCollections(s: Sheet): DrvCollect[] {
+  return s.loads.flatMap((l, i) => (l.payments || []).filter((p) => p.mode === 'driver' && num(p.amount)).map((p) => ({
+    load: i + 1, route: loadRoute(l), date: p.date || '', amount: num(p.amount), comm: /comm/i.test(p.note || ''), note: p.note || '',
+  })))
+}
+export const isComm = (note?: string) => /comm/i.test(note || '')
+
+// ---------- the fixed expense list ----------
+/** The 9 expense heads, always in this order (even at ₹0), then extra heads only when used. */
+export function fixedHeads(r: SheetCalc): DriverItem[] {
+  const nine: DriverItem[] = [
+    ['Diesel', 'டீசல்', r.cat.diesel], ['Toll', 'பாலம்', r.cat.toll], ['RTO', 'ஆர்.டி.ஓ', r.cat.rto], ['PC (police)', 'பி.சி', r.cat.pc],
+    ['Loading', 'ஏற்றுக்கூலி', r.loading], ['Unloading', 'இறக்குக்கூலி', r.unloading], ['Driver bata', 'டிரைவர் படி', r.bata],
+    ['Commission', 'கமிஷன்', r.comm], ['Other expenses', 'இதர செலவு', r.cat.other],
+  ]
+  const extra: DriverItem[] = ([
+    ['Cleaner bata', 'கிளீனர் படி', r.cleanerBata], ['Extra bata', 'பின்படி', r.cat.extra],
+    ['Naka', 'நாக்கா', r.cat.naka], ['Workshop', 'பட்டறை', r.cat.workshop],
+  ] as DriverItem[]).filter((x) => x[2])
+  return [...nine, ...extra]
+}
+/** Kept for older callers: the fixed list. */
+export const expenseHeads = fixedHeads
+
 // ---------- WhatsApp text ----------
 export function summaryText(s: Sheet) {
   const r = calc(s)
   const X: string[] = []
-  X.push(`*${s.vehicle || 'Vehicle'}*${s.no ? ' · Sheet ' + s.no : ''}${s.paperNo ? ' (paper ' + s.paperNo + ')' : ''}`)
-  if (s.driver) X.push(`Driver / டிரைவர்: ${s.driver}${s.driver2 ? ', ' + s.driver2 : ''}`)
-  X.push(`${fmtD(s.from)} to ${fmtD(s.to)}${r.km ? ' · ' + nf(r.km) + ' km' : ''}${r.mileage ? ' · ' + r.mileage.toFixed(2) + ' km/L' : ''}`)
+  X.push(`*${s.vehicle || 'Vehicle'}*${s.no ? ' · Sheet ' + s.no : ''}${s.paperNo ? ' (memo ' + s.paperNo + ')' : ''}`)
+  if (s.driver || s.driver2) X.push(`Driver / டிரைவர்: ${drivers(s)}`)
+  X.push(`${fmtRange(s.from, s.to)}${r.km ? ' · ' + nf(r.km) + ' km' : ''}${r.mileage ? ' · ' + r.mileage.toFixed(2) + ' km/L' : ''}`)
+  const route = routeFull(s)
+  if (route) X.push(`Route / ரூட்: ${route}`)
   X.push('')
-  X.push(`Rent / வரவு: ${inr(r.rent)}`)
-  expenseHeads(r).forEach((x) => X.push(`${x[0]} / ${x[1]}: ${inr(x[2])}`))
-  X.push(`Total expense / மொத்த செலவு: ${inr(r.expense)}`)
-  X.push(`*Balance / மீதி: ${inr(r.balance)}*`)
-  if (r.pending) X.push(`Rent still to come / வர வேண்டியது: ${inr(r.pending)}`)
+  X.push(`*Rent / வாடகை: ${inr(r.rent)}*`)
   X.push('')
-  X.push('Driver account / டிரைவர் கணக்கு:')
+  X.push('*Expenses / செலவு*')
+  fixedHeads(r).forEach((x) => X.push(`${x[0]} / ${x[1]}: ${inr(x[2])}`))
+  X.push(`*Total expense / மொத்த செலவு: ${inr(r.expense)}*`)
+  X.push('')
+  X.push(`*Balance / பேலன்ஸ்: ${inr(r.balance)}*`)
+  if (r.pending) X.push(`Rent pending / வாடகை பெண்டிங்: ${inr(r.pending)}`)
+  X.push('')
+  X.push('*Driver account / டிரைவர் கணக்கு*')
   r.driverItems.forEach((x) => X.push(`${x[0]} / ${x[1]}: ${inr(x[2])}`))
-  X.push(`Total / மொத்தம்: ${inr(r.driverSpent)}`)
+  X.push(`Driver spent / டிரைவர் செலவு: ${inr(r.driverSpent)}`)
   X.push(`Advance / அட்வான்ஸ்: ${inr(r.advManual)}`)
-  if (r.drvRecv) X.push(`Rent collected by driver / டிரைவர் வசூல்: ${inr(r.drvRecv)}`)
+  if (r.drvRecv) X.push(`Driver rent collection / டிரைவர் வாடகை வாங்கியது: ${inr(r.drvRecv)}`)
   X.push(r.settle >= 0
     ? `*Pay to driver / டிரைவருக்கு கொடுக்கணும்: ${inr(r.settle)}*`
     : `*Driver returns / டிரைவர் திருப்பி தரணும்: ${inr(-r.settle)}*`)
   return X.join('\n')
 }
 
-/** Expense heads in sheet-total order, zero heads dropped. */
-export function expenseHeads(r: SheetCalc): DriverItem[] {
-  const all: DriverItem[] = [
-    ['Diesel', 'டீசல்', r.cat.diesel], ['Commission', 'கமிஷன்', r.comm], ['Driver bata', 'டிரைவர் படி', r.bata],
-    ['Cleaner bata', 'கிளீனர் படி', r.cleanerBata], ['Loading', 'ஏற்றுக்கூலி', r.loading], ['Unloading', 'இறக்குக்கூலி', r.unloading],
-    ['Other', 'இதர செலவு', r.cat.other], ['RTO', 'ஆர்.டி.ஓ', r.cat.rto], ['PC', 'பி.சி', r.cat.pc],
-    ['Extra bata', 'பின்படி', r.cat.extra], ['Toll', 'பாலம்', r.cat.toll], ['Naka / checkpost', 'நாக்கா', r.cat.naka],
-    ['Workshop', 'பட்டறை செலவு', r.cat.workshop],
-  ]
-  return all.filter((x) => x[2])
+/** Driver memo for WhatsApp: loads with payments, driver advance (two parts), bata + commission. Data only. */
+export function memoText(s: Sheet, biz = 'PalaniMurugan') {
+  const r = calc(s)
+  const X: string[] = []
+  const short: Record<string, string> = { account: 'Account', cheque: 'Cheque', gpay: 'GPay', driver: 'Driver' }
+  X.push(`*${biz} · டிரைவர் கணக்கு*`)
+  X.push(`*${s.vehicle || 'Vehicle'}${s.no ? ' · Sheet ' + s.no : ''}*`)
+  X.push([s.paperNo ? 'Memo ' + s.paperNo : '', s.from ? 'Start ' + fmtDate(s.from) : '', num(s.startKm) ? nf(num(s.startKm)) + ' km' : ''].filter(Boolean).join(' · '))
+  if (s.driver || s.driver2) X.push(`Driver: ${drivers(s)}`)
+  X.push('')
+  X.push('*Loads / லோடு*')
+  s.loads.forEach((l, i) => {
+    X.push(`${i + 1}. ${loadRoute(l)} · ${inr(num(l.rent))}`)
+    const ps = (l.payments || []).filter((p) => num(p.amount))
+    ps.forEach((p) => X.push(`  • ${short[p.mode] || p.mode} ${inr(num(p.amount))}${p.date ? ' · ' + fmtDate(p.date) : ''}${isComm(p.note) ? ' · _COMM_' : ''}`))
+    const left = num(l.rent) - ps.reduce((a, p) => a + num(p.amount), 0)
+    if (num(l.rent) && left > 0) X.push(`  • Pending ${inr(left)}`)
+  })
+  X.push(`Total rent ${inr(r.rent)} · Account ${inr(r.accRecv)} · Driver ${inr(r.drvRecv)}`)
+  X.push('')
+  X.push('*Driver advance / டிரைவர் அட்வான்ஸ்*')
+  X.push('1 · Cash / GPay')
+  ;(s.advances || []).filter((a) => num(a.amount)).forEach((a) => X.push(`  • ${[fmtDate(a.date), a.mode].filter(Boolean).join(' · ')} ${inr(num(a.amount))}`))
+  X.push(`Subtotal *${inr(r.advManual)}*`)
+  const dc = drvCollections(s)
+  if (dc.length) {
+    X.push('2 · Driver rent collection')
+    dc.forEach((c) => X.push(`  • Load ${c.load} · ${c.route}${c.date ? ' · ' + fmtDate(c.date) : ''} ${inr(c.amount)}${c.comm ? ' · _COMM_' : ''}`))
+    X.push(`Subtotal *${inr(r.drvRecv)}*`)
+  }
+  X.push(`*Total driver advance ${inr(r.advance)}*`)
+  X.push('')
+  X.push('*டிரைவர் / Driver*')
+  X.push(`Bata ${r.bataPct}% ${inr(r.bata)}`)
+  const comm = s.commBy === 'driver' ? r.comm : 0
+  if (comm) X.push(`Commission ${r.commPct}% ${inr(comm)}`)
+  X.push(`*Total to driver (${comm ? 'bata + commission' : 'bata'}) ${inr(r.bata + comm)}*`)
+  if (s.closed || s.settled) {
+    X.push('')
+    X.push(`Driver spent ${inr(r.driverSpent)} · Less advance ${inr(-r.advance)}`)
+    X.push(r.settle >= 0 ? `*Pay driver ${inr(r.settle)}*` : `*Driver returns ${inr(-r.settle)}*`)
+  }
+  return X.join('\n')
 }

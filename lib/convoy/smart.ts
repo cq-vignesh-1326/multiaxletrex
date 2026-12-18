@@ -117,8 +117,8 @@ export function warnings(sheets: Sheet[], mileagePct = 12): Warn[] {
       const start = num(l[i].startKm)
       if (!prevEnd || !start) continue
       if (start < prevEnd) {
-        add(l[i], { kind: 'startKm', lvl: 'red', en: 'Start km wrong', ta: 'ஆரம்ப கி.மீ தவறு',
-          detail: T(`Start ${nf(start)} is below the last sheet's end ${nf(prevEnd)}`, 'முந்தைய ஷீட் முடிவு கி.மீ-ஐ விட குறைவு') })
+        add(l[i], { kind: 'startKm', lvl: 'red', en: 'Start km wrong', ta: 'ஸ்டார்ட் கி.மீ தவறு',
+          detail: T(`Start ${nf(start)} is below the last sheet's end ${nf(prevEnd)}`, 'முந்தைய ஷீட் எண்ட் கி.மீ-ஐ விட குறைவு') })
       } else if (start - prevEnd > 100) {
         add(l[i], { kind: 'kmGap', lvl: 'orange', en: 'Km gap', ta: 'கி.மீ இடைவெளி', amount: start - prevEnd,
           detail: T(`${nf(start - prevEnd)} km not on any sheet`, 'எந்த ஷீட்டிலும் இல்லாத கி.மீ') })
@@ -129,12 +129,12 @@ export function warnings(sheets: Sheet[], mileagePct = 12): Warn[] {
   sheets.forEach((s) => {
     const r = calcs.get(s.id)!
     if (s.settled && !r.pending && !s.closed) {
-      add(s, { kind: 'ready', lvl: 'blue', en: 'Ready to close', ta: 'மூட ரெடி',
-        detail: T('Driver settled and all rent received · open the sheet and finish it at the bottom', 'ஷீட்டை திறந்து கீழே முடிக்கவும்') })
+      add(s, { kind: 'ready', lvl: 'blue', en: 'Ready to close', ta: 'க்ளோஸ் ரெடி',
+        detail: T('Driver settled and all rent received · open the sheet and finish it at the bottom', 'ஷீட்டை ஓப்பன் செய்து கீழே முடிக்கவும்') })
     }
     if (num(s.startKm) && num(s.endKm) && num(s.endKm) < num(s.startKm)) {
-      add(s, { kind: 'endKm', lvl: 'red', en: 'End km wrong', ta: 'முடிவு கி.மீ தவறு',
-        detail: T(`End ${nf(num(s.endKm))} is less than start ${nf(num(s.startKm))}`, 'முடிவு கி.மீ ஆரம்பத்தை விட குறைவு') })
+      add(s, { kind: 'endKm', lvl: 'red', en: 'End km wrong', ta: 'எண்ட் கி.மீ தவறு',
+        detail: T(`End ${nf(num(s.endKm))} is less than start ${nf(num(s.startKm))}`, 'எண்ட் கி.மீ ஸ்டார்ட்டை விட குறைவு') })
     }
 
     // rent unpaid 15+ days
@@ -145,7 +145,7 @@ export function warnings(sheets: Sheet[], mileagePct = 12): Warn[] {
       if (due > 0 && d) oldest = Math.max(oldest, daysSince(d))
     })
     if (r.pending > 0 && oldest >= 15) {
-      add(s, { kind: 'rent', lvl: oldest >= 30 ? 'red' : 'orange', en: `Rent pending ${inr(r.pending)}`, ta: 'வாடகை வர வேண்டியது',
+      add(s, { kind: 'rent', lvl: oldest >= 30 ? 'red' : 'orange', en: `Rent pending ${inr(r.pending)}`, ta: 'வாடகை பெண்டிங்',
         days: oldest, amount: r.pending, detail: T(`Oldest due ${oldest} days`, `${oldest} நாள் ஆகிறது`) })
     }
 
@@ -155,7 +155,7 @@ export function warnings(sheets: Sheet[], mileagePct = 12): Warn[] {
       const k = d.date + '|' + num(d.amount)
       if (seen.has(k)) {
         add(s, { kind: 'dupDiesel', lvl: 'orange', en: 'Same diesel entered twice?', ta: 'ஒரே டீசல் இரண்டு தடவை போட்டாச்சா?',
-          detail: T(`${d.date.split('-').reverse().join('/')} · ${inr(num(d.amount))}`, 'தேதி, தொகை ஒன்றே') })
+          detail: T(`${d.date.split('-').reverse().join('/')} · ${inr(num(d.amount))}`, 'தேதி, அமௌண்ட் ஒன்றே') })
         break
       }
       seen.add(k)

@@ -31,15 +31,28 @@ export function Head({ title, sub, children }: { title: React.ReactNode; sub: Re
   )
 }
 
-/** Sheet status: orange until the driver is settled, green when settled, dark green when closed. */
-export function StatusPill({ s, r = calc(s), short }: { s: Sheet; r?: SheetCalc; short?: boolean }) {
+/** Sheet status: orange until the driver is settled, green when settled, dark green when closed.
+ *  two: amount line in bold with the Tamil under it in small text (narrow table column). */
+export function StatusPill({ s, r = calc(s), short, two }: { s: Sheet; r?: SheetCalc; short?: boolean; two?: boolean }) {
   const k = statusOf(s, r)
-  if (k === 'closed') return <span className="pill closed">✓ <B en="Closed" ta="மூடியது" /></span>
-  if (k === 'settled') return <span className="pill settled">✓ <B en="Driver settled" ta="டிரைவர் செட்டில்" /></span>
-  if (k === 'pay') return <span className="pill warn"><B en="Pay driver" ta="டிரைவருக்கு கொடு" /> {inr(r.settle)}</span>
-  if (k === 'returns') return <span className="pill warn">{short ? <B en="Returns" ta="டிரைவர் திருப்பி தரணும்" /> : <B en="Driver returns" ta="டிரைவர் திருப்பி தரணும்" />} {inr(-r.settle)}</span>
-  return <span className="pill warn"><B en="Not settled" ta="செட்டில் ஆகவில்லை" /></span>
+  const [cls, en, ta]: [string, string, string] =
+    k === 'closed' ? ['closed', '✓ Closed', 'க்ளோஸ் ஆச்சு']
+      : k === 'settled' ? ['settled', '✓ Driver settled', 'டிரைவர் செட்டில்']
+        : k === 'pay' ? ['warn', 'Pay driver ' + inr(r.settle), 'டிரைவருக்கு கொடு']
+          : k === 'returns' ? ['warn', (short ? 'Returns ' : 'Driver returns ') + inr(-r.settle), 'டிரைவர் திருப்பி தரணும்']
+            : ['warn', 'Not settled', 'செட்டில் ஆகவில்லை']
+  if (two) return <span className={`pill two ${cls}`}><b>{en}</b><small className="ta">{ta}</small></span>
+  return <span className={`pill ${cls}`}><B en={en} ta={ta} /></span>
 }
+
+/** D1 name, then D2 name on the next line (only when there is a driver 2). */
+export const DriverLines = ({ s }: { s: Pick<Sheet, 'driver' | 'driver2'> }) =>
+  s.driver || s.driver2 ? (
+    <span className="dl">
+      {s.driver && <span><i>D1</i> {s.driver}</span>}
+      {s.driver2 && <span><i>D2</i> {s.driver2}</span>}
+    </span>
+  ) : <>—</>
 
 /** True while the media query matches (false on the server). */
 export function useMedia(q: string) {
@@ -217,7 +230,7 @@ export function Photos({ ids = [], onChange, readOnly, label = 'Bill photo' }: {
             {ids.map((id) => (
               <figure key={id}>
                 <a href={`/api/photos/${id}`} target="_blank" rel="noopener"><img src={`/api/photos/${id}`} alt={label} loading="lazy" /></a>
-                {!readOnly && <button type="button" className="link danger" onClick={() => onChange(ids.filter((x) => x !== id))}><B en="Remove" ta="நீக்கு" /></button>}
+                {!readOnly && <button type="button" className="link danger" onClick={() => onChange(ids.filter((x) => x !== id))}><B en="Remove" ta="டெலீட்" /></button>}
               </figure>
             ))}
           </div>
@@ -268,11 +281,10 @@ export const Icon = ({ name }: { name: IconName }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[name]}</svg>
 )
 
-/** Section title: colour badge + bilingual title + optional total in the section colour. */
+/** Section title: bilingual title + optional total (no coloured badge before it). */
 export function SecHead({ icon, en, ta, meta, metaId }: { icon: IconName; en: React.ReactNode; ta: string; meta?: React.ReactNode; metaId?: string }) {
   return (
-    <h2>
-      <i className="badge"><Icon name={icon} /></i>
+    <h2 data-icon={icon}>
       <span><B en={en} ta={ta} /></span>
       {meta != null && <span className="meta" id={metaId}>{meta}</span>}
     </h2>
@@ -346,9 +358,9 @@ export function Drawer({ onClose, children, up }: { onClose: () => void; childre
 }
 
 export const CancelBtn = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="ghost" onClick={onClick}><B en="Cancel" ta="ரத்து" /></button>
+  <button type="button" className="ghost" onClick={onClick}><B en="Cancel" ta="கேன்சல்" /></button>
 )
 
 export const CloseX = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="closex" onClick={onClick} aria-label="Close / மூடு">×</button>
+  <button type="button" className="closex" onClick={onClick} aria-label="Close / க்ளோஸ்">×</button>
 )

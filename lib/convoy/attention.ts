@@ -49,7 +49,7 @@ export function attention(book: Book): Attn[] {
   parties(book).forEach((a) => {
     if (!a.due || a.oldest < st.remind.party) return
     const n = a.loads.filter((l) => l.due).length
-    out.push({ kind: 'party', lvl: 'orange', en: `${a.name} owes ${inr(a.due)}`, ta: 'பார்ட்டி பாக்கி', sub: `${a.oldest} days · ${n} load${n > 1 ? 's' : ''}`,
+    out.push({ kind: 'party', lvl: 'orange', en: `${a.name} owes ${inr(a.due)}`, ta: 'பார்ட்டி பெண்டிங்', sub: `${a.oldest} days · ${n} load${n > 1 ? 's' : ''}`,
       href: `/dashboard/parties/${encodeURIComponent(a.key)}`, days: a.oldest })
   })
 
@@ -75,9 +75,9 @@ export function attention(book: Book): Attn[] {
 const GROUP: Record<string, (n: number, list: Attn[]) => Omit<Attn, 'kind' | 'days' | 'lvl'>> = {
   paper: (n) => ({ en: `${n} truck papers expiring or expired`, ta: `${n} பேப்பர் முடிகிறது`, sub: 'Open Fleet care', href: '/dashboard/fleet' }),
   licence: (n) => ({ en: `${n} driving licences ending`, ta: 'லைசென்ஸ் முடிகிறது', sub: 'Open Drivers & vehicles', href: '/dashboard/masters' }),
-  party: (n, l) => ({ en: `${n} parties owe rent`, ta: `${n} பார்ட்டி பாக்கி`, sub: `oldest ${Math.max(...l.map((x) => x.days))} days`, href: '/dashboard/parties' }),
+  party: (n, l) => ({ en: `${n} parties owe rent`, ta: `${n} பார்ட்டி பெண்டிங்`, sub: `oldest ${Math.max(...l.map((x) => x.days))} days`, href: '/dashboard/parties' }),
   service: (n) => ({ en: `${n} services due`, ta: 'சர்வீஸ்', sub: 'Open Fleet care', href: '/dashboard/fleet' }),
-  ready: (n) => ({ en: `${n} sheets ready to close`, ta: `${n} ஷீட் மூட ரெடி`, sub: 'Driver settled, all rent in', href: '/dashboard/sheets?st=ready' }),
+  ready: (n) => ({ en: `${n} sheets ready to close`, ta: `${n} ஷீட் க்ளோஸ் ரெடி`, sub: 'Driver settled, all rent in', href: '/dashboard/sheets?st=ready' }),
   driver: (n, l) => ({ en: `${n} driver accounts not settled`, ta: 'டிரைவர் கணக்குகள் முடியவில்லை', sub: `oldest ${Math.max(...l.map((x) => x.days))} days`, href: '/dashboard/sheets?st=open' }),
   mileage: (n) => ({ en: `Mileage dropped on ${n} sheets`, ta: 'மைலேஜ் குறைவு', sub: 'Check the diesel entries', href: '/dashboard/reports?tab=diesel' }),
 }

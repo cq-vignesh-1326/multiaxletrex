@@ -11,17 +11,17 @@ export const num = (v: unknown): number => {
 export const inr = (n: number) => (n < 0 ? '−' : '') + '₹' + Math.abs(Math.round(n || 0)).toLocaleString('en-IN')
 export const nf = (n: number) => Math.round(n || 0).toLocaleString('en-IN')
 
-// 2026-03-06 → 6/3/26 (tables) and 6/3/2026 (fields, PDF)
-export const fmtD = (s?: string) => {
-  if (!s) return '—'
-  const [y, m, d] = s.split('-')
-  return `${+d}/${+m}/${y.slice(2)}`
-}
+// One date format everywhere (screens, PDF, WhatsApp, Excel): 2026-03-06 → 06/03/2026
 export const fmtDate = (s?: string) => {
   if (!s) return ''
-  const [y, m, d] = s.split('-')
-  return `${+d}/${+m}/${y}`
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s)
+  if (!m) return s
+  return `${m[3].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[1]}`
 }
+/** Same as fmtDate, with a dash when there is no date (tables). */
+export const fmtD = (s?: string) => fmtDate(s) || '—'
+/** "06/03/2026 – 20/03/2026"; one end only when the other is missing. */
+export const fmtRange = (a?: string, b?: string) => (a && b ? `${fmtDate(a)} – ${fmtDate(b)}` : a || b ? fmtDate(a || b) : '—')
 
 export const today = () => new Date().toISOString().slice(0, 10)
 

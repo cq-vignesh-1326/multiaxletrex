@@ -1,12 +1,12 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { calc, summaryText, type SheetCalc } from '@/lib/convoy/calc'
+import { calc, memoText, type SheetCalc } from '@/lib/convoy/calc'
 import { inr, today } from '@/lib/convoy/format'
 import { nextOpenSheet, nextSheetFor } from '@/lib/convoy/smart'
 import type { Sheet } from '@/lib/convoy/types'
 import { useBook } from './BookProvider'
-import { DriverPop } from './Cards'
+import { CollectLines, DriverPop } from './Cards'
 import { B, CloseX, Drawer, Plate } from './ui'
 
 /** Driver-account breakdown shared by the totals column and the settle panel. */
@@ -19,7 +19,8 @@ export function DriverRows({ r, s }: { r: SheetCalc; s: Sheet }) {
       {r.driverItems.length ? r.driverItems.map((x) => row(x[0], x[1], x[2], 'sm')) : <div className="r sm"><span><B en="Nothing paid by the driver yet" ta="டிரைவர் செலவு இல்லை" /></span></div>}
       {row('Driver spent', 'டிரைவர் செலவு', r.driverSpent, 'tot')}
       {row('Less advance (GPay, cash, carried)', 'அட்வான்ஸ் கழித்து', -r.advManual, 'sm')}
-      <div className="r sm"><span><B en="Less rent he collected" ta="டிரைவர் வசூல் கழித்து" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(-r.drvRecv)}</span></DriverPop></span></div>
+      <div className="r sm"><span><B en="Less rent he collected" ta="டிரைவர் வாடகை வாங்கியது கழித்து" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(-r.drvRecv)}</span></DriverPop></span></div>
+      <CollectLines s={s} />
       {row('Less advance received', 'மொத்த அட்வான்ஸ் கழித்து', -r.advance, 'advr')}
     </>
   )
@@ -61,7 +62,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
   const whatsapp = () => {
     const digits = (book.people.find((p) => p.name === s.driver)?.phone || '').replace(/\D/g, '')
     const to = digits.length === 10 ? '91' + digits : digits
-    window.open(`https://wa.me/${to}?text=${encodeURIComponent(summaryText(s))}`, '_blank', 'noopener')
+    window.open(`https://wa.me/${to}?text=${encodeURIComponent(memoText(s))}`, '_blank', 'noopener')
   }
 
   return (
@@ -87,12 +88,12 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
               <span className="pill settled">✓ <B en="Driver settled" ta="டிரைவர் செட்டில்" /></span>{' '}
               {carried && <>
                 <B en={`Balance carried to sheet ${carried.no || carried.vehicle}.`} ta="அடுத்த ஷீட்டுக்கு மாற்றப்பட்டது." />{' '}
-                <button type="button" className="link" onClick={() => { onClose(); router.push(`/dashboard/sheets/${carried.id}`) }}><B en="Open it" ta="திற" /></button>
+                <button type="button" className="link" onClick={() => { onClose(); router.push(`/dashboard/sheets/${carried.id}`) }}><B en="Open it" ta="ஓப்பன்" /></button>
               </>}
             </div>
-            {s.closed ? <span className="note"><B en="The sheet is closed. Reopen the sheet to change the driver account." ta="ஷீட் மூடியது. மாற்ற ஷீட்டை திறக்கவும்." /></span> : (
-              <button type="button" className="ghost" onClick={() => { mutate(() => { s.settled = false; s.settledAt = '' }); toast('Driver account reopened / டிரைவர் கணக்கு மீண்டும் திறந்தது') }}>
-                <B en="Reopen the driver account" ta="டிரைவர் கணக்கை மீண்டும் திற" />
+            {s.closed ? <span className="note"><B en="The sheet is closed. Reopen the sheet to change the driver account." ta="ஷீட் க்ளோஸ் ஆச்சு. மாற்ற ஷீட்டை ரீஓப்பன் செய்யவும்." /></span> : (
+              <button type="button" className="ghost" onClick={() => { mutate(() => { s.settled = false; s.settledAt = '' }); toast('Driver account reopened / டிரைவர் கணக்கு ரீஓப்பன் ஆனது') }}>
+                <B en="Reopen the driver account" ta="டிரைவர் கணக்கை ரீஓப்பன்" />
               </button>
             )}
             {carried && <span className="note"><B en="The carried line on the next sheet stays; remove it there if needed." ta="அடுத்த ஷீட்டில் உள்ள வரியை தேவையானால் நீக்கவும்." /></span>}
@@ -110,7 +111,7 @@ export function SettlePane({ s, onClose, onCopy }: { s: Sheet; onClose: () => vo
           </div>
         )}
         <div className="settle-acts">
-          <button type="button" className="ghost" onClick={whatsapp}><B en="Send on WhatsApp" ta="WhatsApp அனுப்பு" /></button>
+          <button type="button" className="ghost" onClick={whatsapp}><B en="Send driver memo on WhatsApp" ta="டிரைவர் மெமோ WhatsApp" /></button>
           <button type="button" className="ghost" onClick={onCopy}><B en="Copy summary" ta="காப்பி" /></button>
         </div>
       </div>

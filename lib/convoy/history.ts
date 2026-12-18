@@ -5,7 +5,7 @@ import { inr } from './format'
 type Any = Record<string, unknown>
 
 const FIELD: Record<string, string> = {
-  no: 'Sheet no.', paperNo: 'Paper sheet no.', vehicle: 'Vehicle', driver: 'Driver', driver2: 'Driver 2', cleaner: 'Cleaner',
+  no: 'Sheet no.', paperNo: 'Memo number', vehicle: 'Vehicle', driver: 'Driver', driver2: 'Driver 2', cleaner: 'Cleaner',
   from: 'From', to: 'To', startKm: 'Start km', endKm: 'End km', totalKm: 'Total km', commPct: 'Commission %', bataPct: 'Driver bata %',
   commBy: 'Commission paid by', loadBy: 'Loading paid by', unloadBy: 'Unloading paid by', cleanerBata: 'Cleaner bata', driverExtra: 'Extra to driver',
   settled: 'Driver settled', closed: 'Closed', date: 'date', party: 'party', goods: 'goods', ton: 'tons', perTon: '₹ per ton', rent: 'rent',

@@ -51,7 +51,7 @@ export function Search() {
     }))
     parties(book).filter((p) => has(p.name + ' ' + (p.rec?.place || ''))).slice(0, 5).forEach((p) => out.push({
       k: 'p' + p.key, group: 'Parties', title: <b>{p.name}</b>, go: go(`/dashboard/parties/${encodeURIComponent(p.key)}`),
-      sub: <>{p.loads.length} <B en="loads" ta="லோடு" />{p.due ? <> · <span className="warn">{inr(p.due)} <B en="pending" ta="பாக்கி" /></span></> : null}</>,
+      sub: <>{p.loads.length} <B en="loads" ta="லோடு" />{p.due ? <> · <span className="warn">{inr(p.due)} <B en="pending" ta="பெண்டிங்" /></span></> : null}</>,
     }))
     book.people.filter((p) => has(p.name + ' ' + p.phone)).slice(0, 5).forEach((p) => out.push({
       k: 'd' + p.id, group: p.role === 'cleaner' ? 'Cleaners' : 'Drivers', title: <b>{p.name}</b>, sub: p.phone || '—',

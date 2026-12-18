@@ -14,6 +14,7 @@ import type { Book, Sheet } from '@/lib/convoy/types'
 import { download, xlsx, type Cell } from '@/lib/convoy/xlsx'
 import { useBook } from '@/components/convoy/BookProvider'
 import { DateInput } from '@/components/convoy/inputs'
+import { Analysis } from '@/components/convoy/Analysis'
 import { B, Head, Plate } from '@/components/convoy/ui'
 
 type Tab = RepBy | 'party' | 'diesel'
@@ -33,18 +34,18 @@ const PRESETS: [string, string, () => [string, string]][] = [
 type Opt<K extends string> = [K, string, string]
 const RP_BY: Opt<RepBy>[] = [['vehicle', 'Truck', 'வண்டி'], ['driver', 'Driver', 'டிரைவர்'], ['month', 'Month', 'மாதம்'], ['route', 'Route', 'வழி']]
 const RP_SORT: Opt<RepKey>[] = [
-  ['bal', 'Balance', 'மீதி'], ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு மீதி'], ['mileage', 'Mileage km/L', 'மைலேஜ்'],
-  ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['diesel', 'Diesel', 'டீசல்'], ['toll', 'Toll', 'பாலம்'], ['pending', 'Rent due', 'வாடகை பாக்கி'],
-  ['n', 'Trips', 'டிரிப்'], ['km', 'Distance km', 'கி.மீ'], ['perDay', '₹ per day', 'ஒரு நாளுக்கு மீதி'],
+  ['bal', 'Balance', 'பேலன்ஸ்'], ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு பேலன்ஸ்'], ['mileage', 'Mileage km/L', 'மைலேஜ்'],
+  ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['diesel', 'Diesel', 'டீசல்'], ['toll', 'Toll', 'பாலம்'], ['pending', 'Rent due', 'வாடகை பெண்டிங்'],
+  ['n', 'Trips', 'டிரிப்'], ['km', 'Distance km', 'கி.மீ'], ['perDay', '₹ per day', 'ஒரு நாளுக்கு பேலன்ஸ்'],
 ]
 const COST: [keyof RepGroup, string, string, string][] = [
   ['diesel', 'Diesel', 'டீசல்', '--c1'], ['toll', 'Toll', 'பாலம்', '--c2'], ['comm', 'Commission', 'கமிஷன்', '--c3'],
   ['bata', 'Bata', 'படி', '--c4'], ['rto', 'RTO / PC / naka', 'ஆர்.டி.ஓ / பி.சி', '--c5'], ['other', 'Other', 'இதர', '--c6'],
 ]
 const CMP_ROWS: Opt<RepKey | 'bata' | 'rto'>[] = [
-  ['n', 'Trips', 'டிரிப்'], ['km', 'Distance', 'தூரம்'], ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['bal', 'Balance', 'மீதி'],
-  ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு மீதி'], ['mileage', 'Mileage', 'மைலேஜ்'], ['diesel', 'Diesel', 'டீசல்'],
-  ['toll', 'Toll', 'பாலம்'], ['bata', 'Bata', 'படி'], ['rto', 'RTO / PC / naka', 'ஆர்.டி.ஓ'], ['pending', 'Rent due', 'பாக்கி'], ['perDay', '₹ per day', 'ஒரு நாளுக்கு மீதி'],
+  ['n', 'Trips', 'டிரிப்'], ['km', 'Distance', 'தூரம்'], ['rent', 'Rent', 'வரவு'], ['exp', 'Expense', 'செலவு'], ['bal', 'Balance', 'பேலன்ஸ்'],
+  ['margin', 'Margin %', 'லாபம் %'], ['perKm', '₹ per km', 'ஒரு கி.மீ-க்கு பேலன்ஸ்'], ['mileage', 'Mileage', 'மைலேஜ்'], ['diesel', 'Diesel', 'டீசல்'],
+  ['toll', 'Toll', 'பாலம்'], ['bata', 'Bata', 'படி'], ['rto', 'RTO / PC / naka', 'ஆர்.டி.ஓ'], ['pending', 'Rent due', 'பெண்டிங்'], ['perDay', '₹ per day', 'ஒரு நாளுக்கு பேலன்ஸ்'],
 ]
 const LOWER_BETTER = new Set<string>(['exp', 'diesel', 'toll', 'pending', 'comm', 'bata', 'rto', 'other'])
 const T_ = (o?: Opt<string>) => (o ? `${o[1]} / ${o[2]}` : '')
@@ -74,25 +75,31 @@ function CostBar({ g }: { g: RepGroup }) {
 export default function ReportsPage() {
   const { book } = useBook()
   const [tab, setTab] = useState<Tab>('vehicle')
+  const [more, setMore] = useState(false)
   const [[from, to], setRange] = useState<[string, string]>(['', ''])
   useEffect(() => {
     const t = new URLSearchParams(location.search).get('tab')
-    if (TABS.some((x) => x[0] === t)) setTab(t as Tab)
+    if (TABS.some((x) => x[0] === t)) { setTab(t as Tab); setMore(true) }
   }, [])
   const list = book.sheets.filter((s) => !isEmptySheet(s) && (!from || dateOf(s) >= from) && (!to || dateOf(s) <= to))
   const biz = settingsOf(book).biz.name
   const tabName = TABS.find((x) => x[0] === tab)!
-  const rangeTxt = from || to ? `${from ? fmtD(from) : 'start'} – ${to ? fmtD(to) : 'today'}` : 'All dates'
+  const rangeTxt = from || to ? `${from ? fmtD(from) : 'start'} – ${to ? fmtD(to) : fmtD(today())}` : 'All dates'
   const rows = tableRows(tab, list, book, from, to)
   const file = `report-${tab}-${today()}`
   const preset = PRESETS.find((p) => { const [f, t] = p[2](); return f === from && t === to })
 
   return (
     <>
-      <Head title={<B en="Reports" ta="ரிப்போர்ட்" />} sub={<>{list.length} <B en="trip sheets" ta="ஷீட்கள்" /> · {rangeTxt}</>}>
+      <Head title={<B en="Reports" ta="ரிப்போர்ட்" />} sub={<B en="How the business is doing" ta="தொழில் எப்படி போகுது" />} />
+      <Analysis />
+      <details className="panel more-rep" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
+        <summary><B en="More reports · by route, party, driver, diesel" ta="மேலும் ரிப்போர்ட்" /> <span className="note">{list.length} <B en="trip sheets" ta="ஷீட்கள்" /> · {rangeTxt}</span></summary>
+      <div className="more-b">
+      <div className="actions">
         <button type="button" className="ghost" onClick={() => download(xlsx([{ name: tabName[1], rows }]), file + '.xlsx')}><B en="Excel" ta="எக்செல்" /></button>
         <button type="button" className="ghost" onClick={() => downloadTablePdf(`Report · ${tabName[1]}`, rangeTxt, rows, file + '.pdf', biz)}>PDF</button>
-      </Head>
+      </div>
       <div className="rp-ctl">
         <div className="seg" role="group" aria-label="Date range">
           {PRESETS.map(([en, ta, f]) => <button type="button" key={en} className={preset?.[0] === en ? 'on' : ''} onClick={() => setRange(f())}><B en={en} ta={ta} /></button>)}
@@ -104,6 +111,8 @@ export default function ReportsPage() {
       </nav>
       {tab !== 'party' && tab !== 'diesel' && <ProfitChart list={list} />}
       {tab === 'party' ? <PartyView list={list} /> : tab === 'diesel' ? <DieselView list={list} book={book} /> : <GroupView by={tab} list={list} book={book} from={from} to={to} />}
+      </div>
+      </details>
     </>
   )
 }
@@ -187,7 +196,7 @@ function PartyView({ list }: { list: Sheet[] }) {
       <h2><B en="Rent by party" ta="பார்ட்டி வாரியாக வாடகை" /></h2>
       {!P.length ? <div className="empty"><B en="No loads in this period." ta="லோடு இல்லை." /></div> : (
         <div className="tblwrap"><table>
-          <thead><tr><th>Party<span className="ta">பார்ட்டி</span></th><th className="num">Loads<span className="ta">லோடு</span></th><th className="num">Rent<span className="ta">வாடகை</span></th><th className="num">Received<span className="ta">வந்தது</span></th><th className="num">Pending<span className="ta">பாக்கி</span></th><th className="num">Oldest due<span className="ta">பழையது</span></th></tr></thead>
+          <thead><tr><th>Party<span className="ta">பார்ட்டி</span></th><th className="num">Loads<span className="ta">லோடு</span></th><th className="num">Rent<span className="ta">வாடகை</span></th><th className="num">Received<span className="ta">வந்தது</span></th><th className="num">Pending<span className="ta">பெண்டிங்</span></th><th className="num">Oldest due<span className="ta">பழையது</span></th></tr></thead>
           <tbody>{P.map((p) => (
             <tr key={p.name} className={p.name === 'No party name' ? '' : 'click'} onClick={() => p.name !== 'No party name' && router.push(`/dashboard/parties/${encodeURIComponent(partyKey(p.name))}`)}>
               <td><b>{p.name}</b></td><td className="num">{p.n}</td><td className="num">{inr(p.rent)}</td><td className="num">{inr(p.got)}</td>
@@ -268,7 +277,7 @@ function GroupView({ by, list, book, from, to }: { by: RepBy; list: Sheet[]; boo
   const truckCost = G.reduce((a, g) => a + cost(g.k), 0)
 
   const best = (k: RepKey) => G.filter((g) => val(g, k)).slice().sort((x, y) => val(y, k) - val(x, k))[0]
-  const hi: [RepKey, string, string, string][] = [['bal', 'Most profit', 'அதிக லாபம்', '🏆'], ['perKm', 'Best ₹ per km', '1 கி.மீ.க்கு அதிகம்', '🛣️'], ['mileage', 'Best mileage', 'சிறந்த மைலேஜ்', '⛽'], ['pending', 'Most rent due', 'அதிக பாக்கி', '⏳']]
+  const hi: [RepKey, string, string, string][] = [['bal', 'Most profit', 'அதிக லாபம்', '🏆'], ['perKm', 'Best ₹ per km', '1 கி.மீ.க்கு அதிகம்', '🛣️'], ['mileage', 'Best mileage', 'சிறந்த மைலேஜ்', '⛽'], ['pending', 'Most rent due', 'அதிக பெண்டிங்', '⏳']]
   const maxSort = Math.max(1, ...G.map((g) => Math.abs(val(g, sort))))
 
   const a = G.find((g) => g.k === ab.a) ? ab.a : G[0]?.k || ''
@@ -320,7 +329,7 @@ function GroupView({ by, list, book, from, to }: { by: RepBy; list: Sheet[]; boo
         <div className="tot-strip">
           <div><span className="lbl"><B en="Rent" ta="வரவு" /></span><b>{inr(t.rent || 0)}</b></div>
           <div><span className="lbl"><B en="Expense" ta="செலவு" /></span><b>{inr(t.exp || 0)}</b></div>
-          <div><span className="lbl"><B en="Balance" ta="மீதி" /></span><b className={(t.bal || 0) < 0 ? 'bad' : 'ok'}>{inr(t.bal || 0)}</b></div>
+          <div><span className="lbl"><B en="Balance" ta="பேலன்ஸ்" /></span><b className={(t.bal || 0) < 0 ? 'bad' : 'ok'}>{inr(t.bal || 0)}</b></div>
           <div><span className="lbl"><B en="Margin" ta="லாபம்" /></span><b>{margin.toFixed(1)}%</b></div>
           <div><span className="lbl">₹ / km</span><b>{perKm ? '₹' + perKm.toFixed(2) : '—'}</b></div>
           <div><span className="lbl"><B en="Mileage" ta="மைலேஜ்" /></span><b>{mileage ? mileage.toFixed(2) : '—'}</b></div>
@@ -329,10 +338,10 @@ function GroupView({ by, list, book, from, to }: { by: RepBy; list: Sheet[]; boo
             <div><span className="lbl"><B en="Real profit" ta="உண்மை லாபம்" /></span><b className={(t.bal || 0) - truckCost - general < 0 ? 'bad' : 'ok'}>{inr((t.bal || 0) - truckCost - general)}</b></div>
           </>}
         </div>
-        {by === 'vehicle' && <div className="note" style={{ padding: '0 18px 10px' }}><B en={`Real profit = trip balance − business costs from Accounts tagged to the truck${general ? ` (and ${inr(general)} not tagged to any truck)` : ''}.`} ta="உண்மை லாபம் = டிரிப் மீதி − கணக்கு புத்தக செலவு" /></div>}
+        {by === 'vehicle' && <div className="note" style={{ padding: '0 18px 10px' }}><B en={`Real profit = trip balance − business costs from Accounts tagged to the truck${general ? ` (and ${inr(general)} not tagged to any truck)` : ''}.`} ta="உண்மை லாபம் = டிரிப் பேலன்ஸ் − கணக்கு புத்தக செலவு" /></div>}
         <div className="legend">
           {COST.map((c) => <span key={c[0]}><i style={{ background: `var(${c[3]})` }} /><B en={c[1]} ta={c[2]} /></span>)}
-          <span><i style={{ background: 'var(--ok)' }} /><B en="Balance kept" ta="மீதி" /></span>
+          <span><i style={{ background: 'var(--ok)' }} /><B en="Balance kept" ta="பேலன்ஸ்" /></span>
           <span className="note"><B en="Bars show where each ₹100 of rent went" ta="ஒவ்வொரு ₹100 வரவும் எங்கே போனது" /></span>
         </div>
       </section>
@@ -348,7 +357,7 @@ function GroupView({ by, list, book, from, to }: { by: RepBy; list: Sheet[]; boo
               </div>
               <Ring p={g.margin} />
             </div>
-            <div className="rc-big"><span className="lbl"><B en="Balance" ta="மீதி" /></span><span className={`num ${g.bal < 0 ? 'bad' : 'ok'}`}>{inr(g.bal)}</span></div>
+            <div className="rc-big"><span className="lbl"><B en="Balance" ta="பேலன்ஸ்" /></span><span className={`num ${g.bal < 0 ? 'bad' : 'ok'}`}>{inr(g.bal)}</span></div>
             {by === 'vehicle' && cost(g.k) > 0 && <div className="rc-real note"><B en={`− business ${inr(cost(g.k))} = real profit`} ta="உண்மை லாபம்" /> <b className={g.bal - cost(g.k) < 0 ? 'bad' : 'ok'}>{inr(g.bal - cost(g.k))}</b></div>}
             <div className="rc-sort">
               <span className="note">{T_(RP_SORT.find((o) => o[0] === sort))}</span>
@@ -361,7 +370,7 @@ function GroupView({ by, list, book, from, to }: { by: RepBy; list: Sheet[]; boo
               <div><dt><B en="Expense" ta="செலவு" /></dt><dd>{inr(g.exp)}</dd></div>
               <div><dt>₹ / km</dt><dd>{g.perKm ? '₹' + g.perKm.toFixed(2) : '—'}</dd></div>
               <div><dt><B en="Mileage" ta="மைலேஜ்" /></dt><dd>{g.mileage ? g.mileage.toFixed(2) : '—'}</dd></div>
-              <div><dt><B en="Rent due" ta="பாக்கி" /></dt><dd className={g.pending ? 'warn' : ''}>{g.pending ? inr(g.pending) : '✓'}</dd></div>
+              <div><dt><B en="Rent due" ta="பெண்டிங்" /></dt><dd className={g.pending ? 'warn' : ''}>{g.pending ? inr(g.pending) : '✓'}</dd></div>
               <div><dt><B en="Per day" ta="நாள்" /></dt><dd>{g.perDay ? inr(g.perDay) : '—'}</dd></div>
             </dl>
           </article>

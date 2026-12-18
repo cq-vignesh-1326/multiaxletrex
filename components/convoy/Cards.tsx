@@ -2,12 +2,13 @@
 
 // The two pop-up cards that explain a number on a trip sheet:
 // Rent received (per load, or all loads on the Total row) and Rent collected by driver.
-import { inr, num } from '@/lib/convoy/format'
+import { drvCollections } from '@/lib/convoy/calc'
+import { fmtD, fmtDate, inr, num } from '@/lib/convoy/format'
 import { wayShort } from '@/lib/convoy/settings'
 import type { Payment, Sheet } from '@/lib/convoy/types'
 import { B, Pop } from './ui'
 
-const dm = (iso: string) => (iso ? `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}` : '—')
+const dm = fmtD
 const MAX = 6
 
 interface PLine { p: Payment; i: number }
@@ -57,7 +58,7 @@ export function RentCard({ s, load }: { s: Sheet; load: number | 'all' }) {
       <div className="pc-f">
         <span className="note"><B en={`Rent ${inr(rent)}`} ta="வாடகை" /></span>
         {left === 0 ? <b className="ok">✓ <B en="Full" ta="முழுசா வந்தாச்சு" /></b>
-          : left > 0 ? <b className="warn"><B en={`Due ${inr(left)}`} ta="பாக்கி" /></b>
+          : left > 0 ? <b className="warn"><B en={`Due ${inr(left)}`} ta="பெண்டிங்" /></b>
             : <b className="c-blue"><B en={`Extra ${inr(-left)}`} ta="கூடுதல்" /></b>}
       </div>
     </div>
@@ -71,7 +72,7 @@ export function DriverCard({ s }: { s: Sheet }) {
   return (
     <div className="pcard drv">
       <div className="pc-h">
-        <b><B en="Driver collected" ta="டிரைவர் வசூல்" /></b>
+        <b><B en="Driver collected" ta="டிரைவர் வாடகை வாங்கியது" /></b>
         <b className="pc-big c-purple">{inr(tot)}</b>
       </div>
       <Lines list={list} tag route s={s} />
@@ -97,3 +98,20 @@ export const BalChip = ({ v }: { v: number }) =>
   Math.round(v) === 0 ? <span className="pill settled">✓ <B en="Clear" ta="சரி" /></span>
     : v < 0 ? <span className="pill warn"><B en={`Returns ${inr(-v)}`} ta="திருப்பி தரணும்" /></span>
       : <span className="pill purple"><B en={`To pay ${inr(v)}`} ta="கொடுக்கணும்" /></span>
+
+/** Rent the driver collected, one small grey line per payment: "Load 1 · Salem → Punjab · 16/05/2026  RENT  ₹28,000". */
+export function CollectLines({ s }: { s: Sheet }) {
+  const list = drvCollections(s)
+  if (!list.length) return null
+  return (
+    <ul className="clines">
+      {list.map((c, i) => (
+        <li key={i}>
+          <span className="cl-w">Load {c.load} · {c.route}{c.date ? ' · ' + fmtDate(c.date) : ''}</span>
+          <span className={`tag ${c.comm ? 'comm' : 'rent'}`}>{c.comm ? 'COMM' : 'RENT'}</span>
+          <span className="num">{inr(c.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}

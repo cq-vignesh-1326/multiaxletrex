@@ -126,7 +126,7 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
     setErr('')
     setGlow(new Set(lit.concat(t !== type ? ['type'] : [])))
     setMsg(lit.length ? <span className="ok">✓ <B en="Filled in · check and save" ta="போட்டாச்சு · செக் பண்ணி சேவ் செய்யவும்" /></span>
-      : <span className="warn"><B en="Could not read that. Type the amount below." ta="புரியவில்லை. கீழே தொகை போடவும்." /></span>)
+      : <span className="warn"><B en="Could not read that. Type the amount below." ta="புரியவில்லை. கீழே அமௌண்ட் போடவும்." /></span>)
   }
   /** One entry fills the form; several become a tick list. */
   const take = (list: QFill[]) => {
@@ -157,7 +157,7 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
     try {
       const list = await askPhoto(file)
       if (list.length) take(list)
-      else setMsg(<span className="warn"><B en="No amount found on this photo. Try a clearer photo or type it." ta="தொகை தெரியவில்லை. தெளிவான படம் எடுக்கவும் அல்லது டைப் செய்யவும்." /></span>)
+      else setMsg(<span className="warn"><B en="No amount found on this photo. Try a clearer photo or type it." ta="அமௌண்ட் தெரியவில்லை. தெளிவான படம் எடுக்கவும் அல்லது டைப் செய்யவும்." /></span>)
     } catch {
       setMsg(<span className="warn"><B en="Could not read the photo. Type the entry instead." ta="படத்தை படிக்க முடியவில்லை. டைப் செய்யவும்." /></span>)
     } finally { setBusy('') }
@@ -181,7 +181,7 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
   const save = (again: boolean) => {
     if (!s) { setErr(<B en="Pick a trip sheet first." ta="முதலில் ஷீட் தேர்வு செய்யவும்." />); return }
     const amt = num(f.amount)
-    if (!amt) { setErr(<B en="Enter the amount." ta="தொகை போடவும்." />); return }
+    if (!amt) { setErr(<B en="Enter the amount." ta="அமௌண்ட் போடவும்." />); return }
     if (type === 'rent' && !num(s.loads[f.load]?.rent)) { setErr(<B en="This sheet has no load with rent." ta="இந்த ஷீட்டில் வாடகை லோடு இல்லை." />); return }
     const label = TYPES.find((x) => x[0] === type)!
     mutate(() => post(s, type, f))
@@ -288,7 +288,7 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
                     <span className="note">
                       {[fmtD(q.date || today()), q.place, q.litres && `${q.litres} L`, q.type === 'advance' ? q.advMode || 'GPay' : q.type === 'rent' ? T(...(PMODES.find((m) => m[0] === (q.payMode || 'account'))!.slice(1) as [string, string]))
                         : (q.by || CATS.find((c) => c.k === q.type)!.by) === 'driver' ? T('Driver', 'டிரைவர்') : T('Office', 'ஆபிஸ்')].filter(Boolean).join(' · ')}
-                      {!q.amount && <span className="warn"> · <B en="no amount" ta="தொகை இல்லை" /></span>}
+                      {!q.amount && <span className="warn"> · <B en="no amount" ta="அமௌண்ட் இல்லை" /></span>}
                       {!!q.amount && !canAdd(q) && <span className="warn"> · <B en="no load with rent on this sheet" ta="வாடகை லோடு இல்லை" /></span>}
                     </span>
                   </label>
@@ -313,7 +313,7 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
             <div className="qgrid">
               <div className="f"><label htmlFor="qe-l"><B en="Litres" ta="லிட்டர்" /></label><input id="qe-l" className={`n ${g('litres') || ''}`} inputMode="decimal" value={f.litres} onChange={(e) => set('litres', e.target.value)} onKeyDown={enterTo('qe-r')} /></div>
               <div className="f"><label htmlFor="qe-r"><B en="Rate" ta="விலை" /></label><input id="qe-r" className={`n ${g('rate') || ''}`} inputMode="decimal" value={f.rate} onChange={(e) => set('rate', e.target.value)} onKeyDown={enterTo('qe-a')} /></div>
-              <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
+              <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="அமௌண்ட்" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
             </div>
             <div className="f"><label htmlFor="qe-d"><B en="Bunk / place" ta="பங்க் / ஊர்" /></label>{textBox('qe-d', 'desc', 'dplace', undefined, 'Bunk / place')}</div>
             <div className="f"><span className="flabel"><B en="Paid by" ta="யார் கொடுத்தது" /></span>{byChips}</div>
@@ -322,7 +322,7 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
 
         {type === 'advance' && (
           <>
-            <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
+            <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="அமௌண்ட்" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
             <div className="f"><span className="flabel"><B en="How given" ta="எப்படி வந்தது" /></span>{chips<string>(f.advMode, QADV.map((m) => [m[0], m[0], m[1]]), (v) => set('advMode', v), 'advMode')}</div>
             <div className="f"><label htmlFor="qe-n"><B en="Note" ta="குறிப்பு" /></label>{textBox('qe-n', 'note', 'note', undefined, 'Note')}</div>
           </>
@@ -334,11 +334,11 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
               <label htmlFor="qe-load"><B en="Which load" ta="எந்த லோடு" /></label>
               <select id="qe-load" value={f.load} onChange={(e) => set('load', +e.target.value)}>
                 {rentLoads.map(({ l, i }) => (
-                  <option key={i} value={i}>{`${i + 1}. ${l.from || '—'} → ${l.to || '—'} · ${T('Rent', 'வாடகை')} ${inr(num(l.rent))} · ${T('Due', 'பாக்கி')} ${inr(Math.max(0, due(s!, i)))}`}</option>
+                  <option key={i} value={i}>{`${i + 1}. ${l.from || '—'} → ${l.to || '—'} · ${T('Rent', 'வாடகை')} ${inr(num(l.rent))} · ${T('Due', 'பெண்டிங்')} ${inr(Math.max(0, due(s!, i)))}`}</option>
                 ))}
               </select>
             </div>
-            <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
+            <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="அமௌண்ட்" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
             <div className="f"><span className="flabel"><B en="How received" ta="எப்படி வந்தது" /></span>{chips<PayMode>(f.payMode, PMODES, (v) => set('payMode', v), 'payMode')}</div>
             <div className="f"><label htmlFor="qe-n"><B en="Remarks" ta="குறிப்பு" /></label>{textBox('qe-n', 'note', 'pnote', T('e.g. Chq 004512, SBI', 'உதா. செக் 004512'), 'Remarks')}</div>
           </>
@@ -346,8 +346,8 @@ function QuickPane({ openId, start, onClose }: { openId: string | null; start: Q
 
         {cat && (
           <>
-            <div className="f"><label htmlFor="qe-d"><B en={cat.place ? 'Location' : 'Details'} ta={cat.place ? 'ஏற்றும் ஊர்' : 'விவரம்'} /></label>{textBox('qe-d', 'desc', 'c-' + cat.k, undefined, cat.place ? 'Location' : 'Details')}</div>
-            <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="தொகை" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
+            <div className="f"><label htmlFor="qe-d"><B en={cat.place ? 'Location' : 'Details'} ta={cat.place ? 'லோடிங் ஊர்' : 'விவரம்'} /></label>{textBox('qe-d', 'desc', 'c-' + cat.k, undefined, cat.place ? 'Location' : 'Details')}</div>
+            <div className="f"><label htmlFor="qe-a"><B en="Amount" ta="அமௌண்ட்" /></label><input id="qe-a" className={`n ${g('amount') || ''}`} inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} onKeyDown={enterTo('save')} /></div>
             <div className="f"><span className="flabel"><B en="Paid by" ta="யார் கொடுத்தது" /></span>{byChips}</div>
           </>
         )}

@@ -28,14 +28,14 @@ export const ADV_MODES: [string, string][] = [
   ['Bank transfer', 'பேங்க்'],
   ['Diesel card', 'டீசல் கார்டு'],
   // balance moved from an earlier sheet at settlement; may be negative
-  ['Carried balance', 'முந்தைய பாக்கி'],
+  ['Carried balance', 'முந்தைய பேலன்ஸ்'],
 ]
 
 export const PMODES: [PayMode, string, string][] = [
   ['account', 'Account transfer', 'அக்கவுண்ட்'],
   ['cheque', 'Cheque', 'செக்'],
   ['gpay', 'GPay to office', 'ஜிபே'],
-  ['driver', 'Driver collected cash', 'டிரைவர் வசூல்'],
+  ['driver', 'Driver rent collection', 'டிரைவர் வாடகை வாங்கியது'],
 ]
 
 export const LEDGER_TYPES: Record<LedgerType, [string, string]> = {

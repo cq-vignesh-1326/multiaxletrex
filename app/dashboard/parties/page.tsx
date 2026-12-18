@@ -22,7 +22,7 @@ export default function PartiesPage() {
 
   return (
     <>
-      <Head title={<B en="Parties" ta="பார்ட்டி கணக்கு" />} sub={<B en={`${all.length} parties · ${inr(due)} pending`} ta="பார்ட்டி · பாக்கி" />}>
+      <Head title={<B en="Parties" ta="பார்ட்டி கணக்கு" />} sub={<B en={`${all.length} parties · ${inr(due)} pending`} ta="பார்ட்டி · பெண்டிங்" />}>
         {can.edit && <button type="button" className="btn" onClick={() => setAdd(true)}>+ <B en="Add party" ta="பார்ட்டி சேர்" /></button>}
       </Head>
       <div className="filters">
@@ -32,7 +32,7 @@ export default function PartiesPage() {
         </label>
         <div className="chips">
           <button type="button" className={!only ? 'on' : ''} onClick={() => setOnly(false)}><B en="All" ta="எல்லாம்" /> <b>{all.length}</b></button>
-          <button type="button" className={only ? 'on' : ''} onClick={() => setOnly(true)}><B en="Pending" ta="பாக்கி" /> <b>{all.filter((p) => p.due).length}</b></button>
+          <button type="button" className={only ? 'on' : ''} onClick={() => setOnly(true)}><B en="Pending" ta="பெண்டிங்" /> <b>{all.filter((p) => p.due).length}</b></button>
         </div>
       </div>
       <section className="panel">
@@ -53,7 +53,7 @@ export default function PartiesPage() {
               <thead><tr>
                 <th>Party<span className="ta">பார்ட்டி</span></th><th>Place<span className="ta">ஊர்</span></th><th>Phone<span className="ta">போன்</span></th>
                 <th className="num">Loads<span className="ta">லோடு</span></th><th className="num">Total rent<span className="ta">மொத்த வாடகை</span></th>
-                <th className="num">Pending<span className="ta">பாக்கி</span></th><th className="num">Oldest due<span className="ta">பழைய பாக்கி</span></th>
+                <th className="num">Pending<span className="ta">பெண்டிங்</span></th><th className="num">Oldest due<span className="ta">பழைய பெண்டிங்</span></th>
               </tr></thead>
               <tbody>
                 {list.map((p) => (

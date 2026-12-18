@@ -89,7 +89,7 @@ export function statementText(a: PartyAcc, inr: (n: number) => string, fmt: (d: 
   a.loads.forEach((l) => {
     X.push(`${fmt(l.date)} · ${l.sheet.no || l.sheet.vehicle} · ${l.load.from || '—'} → ${l.load.to || '—'} · rent ${inr(l.rent)} · received ${inr(l.got)}${l.due ? ` · *due ${inr(l.due)}*` : ' · paid'}`)
   })
-  X.push('', `Total rent / மொத்த வாடகை: ${inr(a.rent)}`, `Received / வந்தது: ${inr(a.got)}`, `*Pending / பாக்கி: ${inr(a.due)}*`)
+  X.push('', `Total rent / மொத்த வாடகை: ${inr(a.rent)}`, `Received / வந்தது: ${inr(a.got)}`, `*Pending / பெண்டிங்: ${inr(a.due)}*`)
   return X.join('\n')
 }
 

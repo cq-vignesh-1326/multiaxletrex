@@ -64,6 +64,15 @@ npm run lint
 - Theme is per device (`localStorage['pm-theme']`: light | dark | auto), Light by default; set in `app/layout.tsx` before paint.
 - Untouched sheets (`isEmptySheet`) are removed when left, and on load if older than 12 hours.
 - Accounts income = one auto line per closed sheet (its balance, dated `closedAt`); reopening removes it.
+- Accounts entries: `dir` in (other income) / out (expense) / own-in / own-out (owner money — never income or expense,
+  only "Money in business"). Adjustment = head `adjust` with dir in (+) or out (−). Truck picker filters trip profit and entries.
+- Dates are dd/mm/yyyy everywhere (`fmtDate` / `fmtD` / `fmtRange`; Excel converts ISO dates); ranges "start – end".
+- Sheet lists sort by `byNumber` (plate A→Z, then 001, 002 …); Overview "latest" stays newest first. Drivers show as D1 / D2.
+- Expense list is fixed (`fixedHeads` in `calc.ts`: 9 heads in order, even at ₹0, then extras when used) on screen, PDF, WhatsApp.
+- Driver rent collection (`mode: 'driver'`) is shown per load (`drvCollections`); remark containing "comm" → COMM tag.
+- Driver memo: `memoText` (WhatsApp) and `downloadMemoPdf` (fill-on-paper lines only while the sheet is open).
+- `paperNo` is shown as "Memo number / மெமோ நம்பர்". Look: no heading badges, stripes, gradients; 8 px cards, 6 px chips.
+- Tamil: everyday words (லோடிங், பேலன்ஸ், அமௌண்ட், பெண்டிங், க்ளோஸ், டெலீட் …); ஏற்றுக்கூலி / இறக்குக்கூலி only in the expense list.
 - Text size is per device (`localStorage['pm-text']`: normal | large | xl → `data-text`); about 15% larger at ≥1700 px.
 - Pages under `app/` may only export the page; shared pieces go in `components/convoy/`.
 
@@ -73,7 +82,7 @@ npm run lint
 |------|------|
 | `app/dashboard/page.tsx` | Overview |
 | `app/dashboard/sheets/` | Sheet list and `[id]` editor (`components/convoy/SheetEditor.tsx`) |
-| `app/dashboard/reports/page.tsx` | Group/sort/compare by vehicle, driver, month |
+| `app/dashboard/reports/page.tsx` | Business analysis (`components/convoy/Analysis.tsx`) + folded older reports |
 | `app/dashboard/masters/page.tsx` | Drivers & vehicles (licence, balance across trips, driver ledger) |
 | `app/dashboard/parties/` | Party list and `[key]` party account (payments, WhatsApp statement) |
 | `app/dashboard/fleet/page.tsx` | Papers, service due, tyres |

@@ -55,7 +55,7 @@ const partySchema = new Schema({ ...owned, name: S, place: S, phone: S, gst: S }
 const paperSchema = new Schema({ ...owned, vehicle: S, kind: S, until: S, photos }, { timestamps: true })
 const serviceSchema = new Schema({ ...owned, kind: { type: String, enum: ['service', 'tyre'], default: 'service' }, vehicle: S, date: S, work: S, km: N, nextKm: N, nextDate: S, note: S }, { timestamps: true })
 const entrySchema = new Schema(
-  { ...owned, date: S, dir: { type: String, enum: ['in', 'out'], default: 'out' }, head: S, amount: N, from: S, vehicle: S, note: S, repeat: Boolean, until: S, photos },
+  { ...owned, date: S, dir: { type: String, enum: ['in', 'out', 'own-in', 'own-out'], default: 'out' }, head: S, amount: N, from: S, vehicle: S, note: S, repeat: Boolean, until: S, photos },
   { timestamps: true }
 )
 const settingsSchema = new Schema(

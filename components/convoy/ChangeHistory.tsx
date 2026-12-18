@@ -42,7 +42,7 @@ export function ChangeHistory({ sheetId }: { sheetId: string }) {
         <Modal label="Change history" onClose={() => setAll(false)} wide>
           <h3><B en="Change history" ta="மாற்றங்கள்" /></h3>
           <ul className="hist-all">{list.flatMap((h, i) => h.changes.map((c, k) => line(h, c, i * 100 + k)))}</ul>
-          <div className="m-acts"><button type="button" className="btn" onClick={() => setAll(false)}><B en="Close" ta="மூடு" /></button></div>
+          <div className="m-acts"><button type="button" className="btn" onClick={() => setAll(false)}><B en="Close" ta="க்ளோஸ்" /></button></div>
         </Modal>
       )}
     </div>

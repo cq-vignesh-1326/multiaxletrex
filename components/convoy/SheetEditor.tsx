@@ -3,10 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ADV_MODES, CATS, OTHER_CATS, PMODES, type Cat } from '@/lib/convoy/constants'
-import { blankLoad, calc, monthOf, nextNo, suggestions, summaryText, type SheetCalc } from '@/lib/convoy/calc'
+import { blankLoad, byNumber, calc, fixedHeads, memoText, monthOf, nextNo, routeFull, suggestions, summaryText, type SheetCalc } from '@/lib/convoy/calc'
 import { fmtD, fmtDate, inr, nf, num, T, today } from '@/lib/convoy/format'
-import { settingsOf } from '@/lib/convoy/settings'
-import { downloadPdf } from '@/lib/convoy/pdf'
+import { downloadMemoPdf, downloadPdf } from '@/lib/convoy/pdf'
 import { isEmptySheet, OFFICE_CHECKS, progress } from '@/lib/convoy/finish'
 import { fillFromLast, lastDieselRate, lastSheetOf, nextSheetFor, truckSheets, warnings } from '@/lib/convoy/smart'
 import { openFor } from '@/lib/convoy/drivers'
@@ -18,8 +17,8 @@ import { QuickAdd, type QuickKind } from './QuickAdd'
 import { openQuick } from './QuickEntry'
 import { DriverRows, SettlePane } from './Settle'
 import { SheetSwitcher } from './SheetSwitcher'
-import { B, Drawer, Icon, Modal, Photos, Plate, SecHead, StatusPill, useMedia } from './ui'
-import { DriverPop, RentPop } from './Cards'
+import { B, Drawer, DriverLines, Icon, Modal, Photos, Plate, SecHead, StatusPill, useMedia } from './ui'
+import { CollectLines, DriverPop, RentPop } from './Cards'
 import { ChangeHistory } from './ChangeHistory'
 
 const getPath = (o: any, p: string): any => p.split('.').reduce((a, k) => a?.[k], o)
@@ -61,6 +60,7 @@ export function SheetEditor({ id }: { id: string }) {
   const [copyText, setCopyText] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [memoBusy, setMemoBusy] = useState(false)
   const [settling, setSettling] = useState(false)
   const [missing, setMissing] = useState<string[] | null>(null)
   const [reopen, setReopen] = useState(false)
@@ -223,24 +223,24 @@ export function SheetEditor({ id }: { id: string }) {
   const hdr = (
     <div className="hdr">
       {F('Sheet no. (auto)', 'ஷீட் எண் (தானாக)', <input id="h-no" value={s.no} readOnly placeholder={T('Select vehicle first', 'முதலில் வண்டி')} style={{ fontFamily: 'var(--mono)', fontWeight: 600 }} />, 'h-no')}
-      {F('Paper sheet no.', 'பேப்பர் ஷீட் எண்', inp('paperNo', { al: 'Paper sheet number', id: 'h-pno', ph: T('Optional', 'தேவைப்பட்டால்') }), 'h-pno')}
+      {F('Memo number', 'மெமோ நம்பர்', inp('paperNo', { al: 'Memo number', id: 'h-pno', ph: T('Optional', 'தேவைப்பட்டால்') }), 'h-pno')}
       {F('Vehicle', 'வண்டி எண்', pick('vehicle', 'vehicle', 'h-veh'), 'h-veh')}
       {F('Driver 1', 'டிரைவர் 1', pick('driver', 'driver', 'h-d1'), 'h-d1')}
       {F('Driver 2', 'டிரைவர் 2', pick('driver2', 'driver', 'h-d2'), 'h-d2')}
       {F('Cleaner', 'கிளீனர்', pick('cleaner', 'cleaner', 'h-cl'), 'h-cl')}
-      {F('From date', 'ஆரம்ப தேதி', date('from', 'From date', 'h-from'), 'h-from')}
-      {F('To date', 'முடிவு தேதி', date('to', 'To date', 'h-to'), 'h-to')}
+      {F('From date', 'ஸ்டார்ட் தேதி', date('from', 'From date', 'h-from'), 'h-from')}
+      {F('To date', 'எண்ட் தேதி', date('to', 'To date', 'h-to'), 'h-to')}
       {F('Commission %', 'கமிஷன் %', inp('commPct', { n: true, id: 'h-cp', al: 'Commission percent' }), 'h-cp')}
       {F('Driver bata %', 'டிரைவர் படி %', inp('bataPct', { n: true, id: 'h-bp', al: 'Driver bata percent' }), 'h-bp')}
-      {F('Start km', 'ஆரம்ப கி.மீ', inp('startKm', { n: true, id: 'h-sk', al: 'Start km' }), 'h-sk')}
-      {F('End km', 'முடிவு கி.மீ', inp('endKm', { n: true, id: 'h-ek', al: 'End km' }), 'h-ek')}
+      {F('Start km', 'ஸ்டார்ட் கி.மீ', inp('startKm', { n: true, id: 'h-sk', al: 'Start km' }), 'h-sk')}
+      {F('End km', 'எண்ட் கி.மீ', inp('endKm', { n: true, id: 'h-ek', al: 'End km' }), 'h-ek')}
       {F('Total km', 'மொத்த கி.மீ', <>
         {kmAuto
           ? <input id="h-tk" className="n" readOnly tabIndex={-1} value={nf(ek - sk)} aria-label="Total km" />
           : inp('totalKm', { n: true, id: 'h-tk', al: 'Total km' })}
         <span className="note">{kmAuto
-          ? ek < sk ? <span className="bad"><B en="End km is less than start km" ta="முடிவு கி.மீ குறைவாக உள்ளது" /></span> : <B en="End km − start km" ta="முடிவு − ஆரம்பம்" />
-          : <B en="Fills in when start and end km are typed" ta="ஆரம்ப, முடிவு கி.மீ போட்டால் தானாக வரும்" />}</span>
+          ? ek < sk ? <span className="bad"><B en="End km is less than start km" ta="எண்ட் கி.மீ குறைவாக உள்ளது" /></span> : <B en="End km − start km" ta="எண்ட் − ஸ்டார்ட்" />
+          : <B en="Fills in when start and end km are typed" ta="ஸ்டார்ட், எண்ட் கி.மீ போட்டால் தானாக வரும்" />}</span>
       </>, 'h-tk')}
     </div>
   )
@@ -266,11 +266,11 @@ export function SheetEditor({ id }: { id: string }) {
             <col className="c-rent" /><col className="c-rcv" /><col className="c-amt" /><col className="c-amt" /><col className="c-amt" /><col className="c-del" />
           </colgroup>
           <thead><tr>
-            <th className="sl">No.<span className="ta">எண்</span></th><th>Date<span className="ta">தேதி</span></th><th>From<span className="ta">ஏற்றும் ஊர்</span></th>
-            <th>To<span className="ta">இறக்கும் ஊர்</span></th><th>Party<span className="ta">பார்ட்டி</span></th><th>Goods<span className="ta">லோடு</span></th><th className="num">Ton<span className="ta">டன்</span></th>
+            <th className="sl">No.<span className="ta">எண்</span></th><th>Date<span className="ta">தேதி</span></th><th>From<span className="ta">லோடிங் ஊர்</span></th>
+            <th>To<span className="ta">அன்லோடிங் ஊர்</span></th><th>Party<span className="ta">பார்ட்டி</span></th><th>Goods<span className="ta">லோடு</span></th><th className="num">Ton<span className="ta">டன்</span></th>
             <th className="num">₹ per ton<span className="ta">டன் விலை</span></th><th className="num">Rent<span className="ta">வாடகை</span></th>
             <th>Rent received<span className="ta">வந்த வாடகை</span></th><th className="num">Comm.<span className="ta">கமிஷன்</span></th>
-            <th className="num">Loading<span className="ta">ஏற்றுக்கூலி</span></th><th className="num">Unload<span className="ta">இறக்குக்கூலி</span></th><th />
+            <th className="num">Loading<span className="ta">லோடிங்</span></th><th className="num">Unload<span className="ta">அன்லோடிங்</span></th><th />
           </tr></thead>
           <tbody>
             {s.loads.map((l, i) => {
@@ -279,8 +279,8 @@ export function SheetEditor({ id }: { id: string }) {
                 <tr key={i} data-row={`loads.${i}`}>
                   <td className="sl">{grip(`loads.${i}`)}{i + 1}.</td>
                   <td>{date(`loads.${i}.date`, 'Load date')}</td>
-                  <td>{inp(`loads.${i}.from`, { ph: T('From', 'ஏற்றும் ஊர்'), al: 'From', sug: 'place' })}</td>
-                  <td>{inp(`loads.${i}.to`, { ph: T('To', 'இறக்கும் ஊர்'), al: 'To', sug: 'place' })}</td>
+                  <td>{inp(`loads.${i}.from`, { ph: T('From', 'லோடிங் ஊர்'), al: 'From', sug: 'place' })}</td>
+                  <td>{inp(`loads.${i}.to`, { ph: T('To', 'அன்லோடிங் ஊர்'), al: 'To', sug: 'place' })}</td>
                   <td>{inp(`loads.${i}.party`, { ph: T('Party', 'பார்ட்டி'), al: 'Party', sug: 'party' })}</td>
                   <td>{inp(`loads.${i}.goods`, { ph: T('Goods', 'லோடு'), al: 'Goods', sug: 'goods' })}</td>
                   <td>{inp(`loads.${i}.ton`, { n: true, al: 'Tons' })}</td>
@@ -312,8 +312,8 @@ export function SheetEditor({ id }: { id: string }) {
       <div className="byset">
         <span className="note"><B en="Who paid these from trip cash?" ta="டிரிப் பணத்தில் யார் கொடுத்தது?" /></span>
         <label><B en="Commission" ta="கமிஷன்" /> {bySel('commBy', 'Commission paid by')}</label>
-        <label><B en="Loading" ta="ஏற்றுக்கூலி" /> {bySel('loadBy', 'Loading paid by')}</label>
-        <label><B en="Unloading" ta="இறக்குக்கூலி" /> {bySel('unloadBy', 'Unloading paid by')}</label>
+        <label><B en="Loading" ta="லோடிங்" /> {bySel('loadBy', 'Loading paid by')}</label>
+        <label><B en="Unloading" ta="அன்லோடிங்" /> {bySel('unloadBy', 'Unloading paid by')}</label>
       </div>
     </div>
   )
@@ -331,14 +331,14 @@ export function SheetEditor({ id }: { id: string }) {
               <span className="pno">{i + 1}.</span>
               <span className="proute">{l.from || '—'} → {l.to || '—'}{l.date && <> <span className="note">{fmtDate(l.date)}</span></>}</span>
               <span className="num prent"><B en="Rent" ta="வாடகை" /> {inr(rent)}</span>
-              <span>{pill}{rent > 0 && left > 0 && <> <span className="note"><B en="Due" ta="பாக்கி" /> {inr(left)}</span></>}{left < 0 && <> <span className="note bad"><B en="More than rent" ta="வாடகையை விட அதிகம்" /> {inr(-left)}</span></>}</span>
+              <span>{pill}{rent > 0 && left > 0 && <> <span className="note"><B en="Due" ta="பெண்டிங்" /> {inr(left)}</span></>}{left < 0 && <> <span className="note bad"><B en="More than rent" ta="வாடகையை விட அதிகம்" /> {inr(-left)}</span></>}</span>
             </div>
             {ps.length > 0 && (
               <div className="tblwrap">
                 <table className="grid-in">
                   <thead><tr>
                     <th className="sl">No.<span className="ta">எண்</span></th><th>Date<span className="ta">தேதி</span></th><th>How received<span className="ta">எப்படி வந்தது</span></th>
-                    <th className="num">Amount<span className="ta">தொகை</span></th><th>Remarks (cheque no., date, bank)<span className="ta">குறிப்பு (செக் எண், தேதி, வங்கி)</span></th><th>Photo<span className="ta">போட்டோ</span></th><th />
+                    <th className="num">Amount<span className="ta">அமௌண்ட்</span></th><th>Remarks (cheque no., date, bank)<span className="ta">குறிப்பு (செக் எண், தேதி, வங்கி)</span></th><th>Photo<span className="ta">போட்டோ</span></th><th />
                   </tr></thead>
                   <tbody>
                     {ps.map((p, j) => {
@@ -369,13 +369,13 @@ export function SheetEditor({ id }: { id: string }) {
                 <button type="button" className="link" onClick={() => {
                   mutate(() => { l.payments = l.payments || []; l.payments.push({ date: today(), mode: 'account', amount: left, note: '' }) })
                   toast('Marked received / வந்தது')
-                }}><B en="Mark rest received in account" ta="மீதி அக்கவுண்டில் வந்தது" /></button>
+                }}><B en="Mark rest received in account" ta="பேலன்ஸ் அக்கவுண்டில் வந்தது" /></button>
               )}
             </div>
           </div>
         )
       }) : <div className="empty"><B en="Add a load first. Each load appears here for its payments." ta="முதலில் லோடு சேர்க்கவும்." /></div>}
-      <div className="note" style={{ padding: '8px 16px 12px' }}><B en="Cash the driver collects is added to his advance by itself." ta="டிரைவர் வசூல் பணம் அவர் அட்வான்ஸில் தானாக சேரும்." /></div>
+      <div className="note" style={{ padding: '8px 16px 12px' }}><B en="Cash the driver collects is added to his advance by itself." ta="டிரைவர் வாங்கிய வாடகை பணம் அவர் அட்வான்ஸில் தானாக சேரும்." /></div>
     </div>
   )
 
@@ -388,7 +388,7 @@ export function SheetEditor({ id }: { id: string }) {
           <thead><tr>
             <th className="sl">No.<span className="ta">எண்</span></th><th>Date<span className="ta">தேதி</span></th><th>Place<span className="ta">ஊர்</span></th>
             <th className="num">Litres<span className="ta">லிட்டர்</span></th><th className="num">Rate<span className="ta">விலை</span></th>
-            <th className="num">Amount<span className="ta">தொகை</span></th><th>Paid by<span className="ta">யார் கொடுத்தது</span></th><th>Bill<span className="ta">பில்</span></th><th />
+            <th className="num">Amount<span className="ta">அமௌண்ட்</span></th><th>Paid by<span className="ta">யார் கொடுத்தது</span></th><th>Bill<span className="ta">பில்</span></th><th />
           </tr></thead>
           <tbody>
             {(s.lines.diesel || []).map((_, i) => {
@@ -417,7 +417,7 @@ export function SheetEditor({ id }: { id: string }) {
       </div>
       <div className="secfoot">
         <button type="button" className="ghost" onClick={() => addRow('lines.diesel')}><B en="Add fill" ta="டீசல் சேர்" /></button>
-        <span className="note"><B en="Amount fills in from litres × rate" ta="லிட்டர் × விலை = தொகை" /></span>
+        <span className="note"><B en="Amount fills in from litres × rate" ta="லிட்டர் × விலை = அமௌண்ட்" /></span>
       </div>
     </div>
   )
@@ -433,7 +433,7 @@ export function SheetEditor({ id }: { id: string }) {
         <SecHead icon="receipt" en={c.en} ta={c.ta} meta={r.cat[c.k] ? inr(r.cat[c.k]) : ''} />
         {ls.length > 0 && (
           <div className="lrows grid-in">
-            <div className="lr lh"><span className="sl">#</span><span>{pl ? <B en="Location" ta="இடம்" /> : <B en="Details" ta="விவரம்" />}</span><span className="num"><B en="Amount" ta="தொகை" /></span><span><B en="Paid by" ta="யார் கொடுத்தது" /></span><span><B en="Bill" ta="பில்" /></span><span /></div>
+            <div className="lr lh"><span className="sl">#</span><span>{pl ? <B en="Location" ta="இடம்" /> : <B en="Details" ta="விவரம்" />}</span><span className="num"><B en="Amount" ta="அமௌண்ட்" /></span><span><B en="Paid by" ta="யார் கொடுத்தது" /></span><span><B en="Bill" ta="பில்" /></span><span /></div>
             {ls.map((_, i) => {
               const base = `lines.${c.k}.${i}`
               return (
@@ -494,7 +494,7 @@ export function SheetEditor({ id }: { id: string }) {
           <table className="grid-in">
             <thead><tr>
               <th className="sl">No.<span className="ta">எண்</span></th><th>Date<span className="ta">தேதி</span></th><th>Mode<span className="ta">முறை</span></th>
-              <th>Note<span className="ta">குறிப்பு</span></th><th className="num">Amount<span className="ta">தொகை</span></th><th />
+              <th>Note<span className="ta">குறிப்பு</span></th><th className="num">Amount<span className="ta">அமௌண்ட்</span></th><th />
             </tr></thead>
             <tbody>
               {s.advances.map((a, i) => {
@@ -517,7 +517,7 @@ export function SheetEditor({ id }: { id: string }) {
               })}
             </tbody>
             <tfoot><tr className="drv">
-              <td colSpan={4}><span className="c-purple"><B en="Rent he collected" ta="டிரைவர் வசூல்" /></span> <span className="note"><B en={`from loads ${s.loads.map((l, i) => (l.payments || []).some((p) => p.mode === 'driver' && num(p.amount)) ? i + 1 : 0).filter(Boolean).join(', ') || '—'} (tap for details)`} ta="லோடு" /></span></td>
+              <td colSpan={4}><span className="c-purple"><B en="Rent he collected" ta="டிரைவர் வாடகை வாங்கியது" /></span> <span className="note"><B en={`from loads ${s.loads.map((l, i) => (l.payments || []).some((p) => p.mode === 'driver' && num(p.amount)) ? i + 1 : 0).filter(Boolean).join(', ') || '—'} (tap for details)`} ta="லோடு" /></span></td>
               <td className="num"><DriverPop s={s}><span className="c-purple">{inr(r.drvRecv)}</span></DriverPop></td><td />
             </tr></tfoot>
           </table>
@@ -525,11 +525,12 @@ export function SheetEditor({ id }: { id: string }) {
       </div>
       <div className="secfoot">
         <button type="button" className="ghost" onClick={() => addRow('advances')}><B en="Add advance" ta="அட்வான்ஸ் சேர்" /></button>
-        <span className="note"><B en="Rent the driver collects is entered in Rent payments and added here by itself" ta="டிரைவர் வசூல் வாடகை, வாடகை வசூல் பகுதியில் போட்டால் இங்கே தானாக சேரும்" /></span>
+        <span className="note"><B en="Rent the driver collects is entered in Rent payments and added here by itself" ta="டிரைவர் வாங்கிய வாடகை, வாடகை வசூல் பகுதியில் போட்டால் இங்கே தானாக சேரும்" /></span>
       </div>
       <div className="ledger">
         <div className="r"><span><B en="GPay / cash advances" ta="ஜிபே / கேஷ் அட்வான்ஸ்" /></span><span className="num">{inr(r.advManual)}</span></div>
-        <div className="r"><span><B en="Rent he collected (from loads)" ta="டிரைவர் வசூல் வாடகை (லோடு)" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(r.drvRecv)}</span></DriverPop></span></div>
+        <div className="r"><span><B en="Rent collected by driver (from loads)" ta="டிரைவர் வாடகை வாங்கியது (லோடு)" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(r.drvRecv)}</span></DriverPop></span></div>
+        <CollectLines s={s} />
         <div className="r tot"><span><B en="Total advance" ta="மொத்த அட்வான்ஸ்" /></span><span className="num">{inr(r.advance)}</span></div>
       </div>
     </div>
@@ -539,7 +540,7 @@ export function SheetEditor({ id }: { id: string }) {
   const pdf = async () => {
     setPdfBusy(true)
     try {
-      await downloadPdf(s, settingsOf(book).biz.name)
+      await downloadPdf(s)
       toast('PDF saved / PDF சேவ் ஆனது')
     } catch (e) {
       console.error('PDF failed', e)
@@ -548,10 +549,23 @@ export function SheetEditor({ id }: { id: string }) {
       setPdfBusy(false)
     }
   }
-  const copy = () => {
-    const text = summaryText(s)
+  const copyOut = (text: string) => {
     if (!navigator.clipboard) { setCopyText(text); return }
     navigator.clipboard.writeText(text).then(() => toast('Copied / காப்பி ஆனது'), () => setCopyText(text))
+  }
+  const copy = () => copyOut(summaryText(s))
+  const copyMemo = () => copyOut(memoText(s))
+  const memoPdf = async () => {
+    setMemoBusy(true)
+    try {
+      await downloadMemoPdf(s)
+      toast('Driver memo saved / டிரைவர் மெமோ சேவ் ஆனது')
+    } catch (e) {
+      console.error('Memo PDF failed', e)
+      toast('Could not make the PDF / PDF உருவாக்க முடியவில்லை')
+    } finally {
+      setMemoBusy(false)
+    }
   }
   const nextSheet = () => {
     const c = nextSheetFor(s, book.sheets)
@@ -562,7 +576,7 @@ export function SheetEditor({ id }: { id: string }) {
   const deleteSheet = () => {
     mutate((b) => { b.sheets = b.sheets.filter((x) => x.id !== s.id) })
     router.push('/dashboard/sheets')
-    toast('Sheet deleted / ஷீட் நீக்கப்பட்டது')
+    toast('Sheet deleted / ஷீட் டெலீட் ஆனது')
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -631,8 +645,11 @@ export function SheetEditor({ id }: { id: string }) {
   }
 
   // ---------- empty expense heads fold into one "More expenses" card ----------
-  const shownCats = OTHER_CATS.filter((c) => (s.lines[c.k] || []).length)
-  const emptyCats = OTHER_CATS.filter((c) => !(s.lines[c.k] || []).length)
+  // Toll, RTO, PC and Other are always open (from a new sheet on); Extra bata, Naka, Workshop fold until used
+  const ALWAYS = ['toll', 'rto', 'pc', 'other']
+  const ordered = [...ALWAYS.map((k) => OTHER_CATS.find((c) => c.k === k)!), ...OTHER_CATS.filter((c) => !ALWAYS.includes(c.k))]
+  const shownCats = ordered.filter((c) => ALWAYS.includes(c.k) || (s.lines[c.k] || []).length)
+  const emptyCats = ordered.filter((c) => !shownCats.includes(c))
   const more = emptyCats.length > 0 && (
     <div className="panel s-red">
       <SecHead icon="receipt" en="More expenses" ta="மேலும் செலவு" />
@@ -674,10 +691,10 @@ export function SheetEditor({ id }: { id: string }) {
   }
   const carry = prevOpen.length > 0 && (
     <div className="panel s-purple carry">
-      <SecHead icon="person" en="Driver balance from earlier sheets" ta="முந்தைய ஷீட் பாக்கி" meta={inr(carryAmt)} />
+      <SecHead icon="person" en="Driver balance from earlier sheets" ta="முந்தைய ஷீட் பெண்டிங்" meta={inr(carryAmt)} />
       <div className="carry-b">
         <span className="note">
-          <B en={`${s.driver} has ${carryAmt >= 0 ? 'to be paid' : 'to return'} ${inr(Math.abs(carryAmt))} from sheet ${prevOpen.map((x) => x.no || x.vehicle).join(', ')} (not settled). Carry it here as a “Carried balance” advance line?`} ta="முந்தைய ஷீட் பாக்கியை இங்கே அட்வான்ஸ் வரியாக மாற்றவா?" />
+          <B en={`${s.driver} has ${carryAmt >= 0 ? 'to be paid' : 'to return'} ${inr(Math.abs(carryAmt))} from sheet ${prevOpen.map((x) => x.no || x.vehicle).join(', ')} (not settled). Carry it here as a “Carried balance” advance line?`} ta="முந்தைய ஷீட் பெண்டிங்கை இங்கே அட்வான்ஸ் வரியாக மாற்றவா?" />
         </span>
         <button type="button" className="ghost" onClick={carryHere}><B en="Carry it here" ta="இங்கே மாற்று" /></button>
       </div>
@@ -711,13 +728,13 @@ export function SheetEditor({ id }: { id: string }) {
   const closeSheet = () => {
     if (!pg.complete) { setMissing(missingList()); return }
     mutate(() => { s.closed = true; s.closedAt = today(); s.closedBy = session.user.full_name })
-    toast(`Sheet ${s.no || ''} closed · profit added to Accounts / ஷீட் மூடியது`)
+    toast(`Sheet ${s.no || ''} closed · profit added to Accounts / ஷீட் க்ளோஸ் ஆச்சு`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const doReopen = () => {
     mutate(() => { s.closed = false; s.closedAt = ''; s.closedBy = '' })
     setReopen(false)
-    toast('Sheet reopened · its Accounts line is removed / ஷீட் மீண்டும் திறந்தது')
+    toast('Sheet reopened · its Accounts line is removed / ஷீட் ரீஓப்பன் ஆனது')
   }
   const tick = (k: string, v: boolean) => mutate(() => { s.checks = { ...(s.checks || {}), [k]: v } })
   const appAction = (k: string) => {
@@ -735,16 +752,16 @@ export function SheetEditor({ id }: { id: string }) {
   const done = pg.appDone + pg.officeDone
   const all = pg.app.length + OFFICE_CHECKS.length
   const reopenBtn = can.owner
-    ? <button type="button" className="ghost" onClick={() => setReopen(true)}><B en="Reopen sheet" ta="ஷீட்டை திற" /></button>
-    : <span className="note"><B en="Only the owner can reopen" ta="ஓனர் மட்டும் திறக்க முடியும்" /></span>
+    ? <button type="button" className="ghost" onClick={() => setReopen(true)}><B en="Reopen sheet" ta="ஷீட் ரீஓப்பன்" /></button>
+    : <span className="note"><B en="Only the owner can reopen" ta="ஓனர் மட்டும் ரீஓப்பன் செய்ய முடியும்" /></span>
   const finish = (
     <section className="panel s-green fin" id="finish">
-      <SecHead icon="flag" en="Finish this trip sheet" ta="டிரிப் ஷீட்டை முடிக்க" meta={closed ? <span className="ok">✓ <B en="Closed" ta="மூடியது" /></span> : <span className={pg.complete ? 'ok' : 'warn'}>{done}/{all}</span>} />
+      <SecHead icon="flag" en="Finish this trip sheet" ta="டிரிப் ஷீட்டை முடிக்க" meta={closed ? <span className="ok">✓ <B en="Closed" ta="க்ளோஸ் ஆச்சு" /></span> : <span className={pg.complete ? 'ok' : 'warn'}>{done}/{all}</span>} />
       {closed ? (
         <div className="fin-closed">
           <i className="okdot" aria-hidden="true">✓</i>
           <div>
-            <b><B en={`Closed on ${fmtDate(s.closedAt || '')}${s.closedBy ? ' by ' + s.closedBy : ''}`} ta="மூடியது" /></b>
+            <b><B en={`Closed on ${fmtDate(s.closedAt || '')}${s.closedBy ? ' by ' + s.closedBy : ''}`} ta="க்ளோஸ் ஆச்சு" /></b>
             <div className="note"><B en={`App check ${pg.appDone}/${pg.app.length} and Office check ${pg.officeDone}/${OFFICE_CHECKS.length} were complete — the trip accounts tally. The profit is in Accounts.`} ta="இரண்டு செக்கும் முடிந்தது." /></div>
           </div>
           {reopenBtn}
@@ -752,7 +769,7 @@ export function SheetEditor({ id }: { id: string }) {
       ) : (
         <>
           <p className="fin-intro note">
-            <B en="Two-way check: the app checks every payment by itself; the office ticks its own checks against the bills and the paper sheet. The sheet closes only when both are complete." ta="மூடும் முன் இரண்டு செக்: ஆப் எல்லா பணத்தையும் தானாக செக் செய்யும்; நீங்கள் பில், பேப்பர் ஷீட்டோடு செக் பண்ணி டிக் போடவும். இரண்டும் முடிந்தால் தான் ஷீட் மூடும்." />
+            <B en="Two-way check: the app checks every payment by itself; the office ticks its own checks against the bills and the paper sheet. The sheet closes only when both are complete." ta="க்ளோஸ் செய்யும் முன் இரண்டு செக்: ஆப் எல்லா பணத்தையும் தானாக செக் செய்யும்; நீங்கள் பில், பேப்பர் ஷீட்டோடு செக் பண்ணி டிக் போடவும். இரண்டும் முடிந்தால் தான் ஷீட் க்ளோஸ் ஆகும்." />
           </p>
           <div className="fin-cols">
             <div className="fin-col">
@@ -785,8 +802,8 @@ export function SheetEditor({ id }: { id: string }) {
           </div>
           <div className="fin-foot">
             <span className="note">{pg.complete ? <B en="Both checks complete · ready to close" ta="இரண்டு செக்கும் முடிந்தது." />
-              : <B en={`Complete both checks to close · App ${pg.appDone}/${pg.app.length} · Office ${pg.officeDone}/${OFFICE_CHECKS.length}`} ta="இரண்டு செக்கும் முடிந்தால் தான் மூட முடியும்" />}</span>
-            {can.edit && <button type="button" id="fin-close" className={`btn big${pg.complete ? '' : ' soft'}`} onClick={closeSheet}><B en="Close sheet" ta="ஷீட்டை மூடு" /></button>}
+              : <B en={`Complete both checks to close · App ${pg.appDone}/${pg.app.length} · Office ${pg.officeDone}/${OFFICE_CHECKS.length}`} ta="இரண்டு செக்கும் முடிந்தால் தான் க்ளோஸ் செய்ய முடியும்" />}</span>
+            {can.edit && <button type="button" id="fin-close" className={`btn big${pg.complete ? '' : ' soft'}`} onClick={closeSheet}><B en="Close sheet" ta="ஷீட் க்ளோஸ்" /></button>}
           </div>
         </>
       )}
@@ -800,24 +817,24 @@ export function SheetEditor({ id }: { id: string }) {
     <section className="tiles t5" ref={tilesRef}>
       <div className="tile c-green"><div>
         <span className="tt"><B en="Rent" ta="வாடகை" /></span><b className="num">{inr(r.rent)}</b>
-        <span className="note">{r.pending ? <span className="warn"><B en={'Due ' + inr(r.pending)} ta="பாக்கி" /></span> : r.rent ? <span className="ok"><B en="All received" ta="முழுசா வந்தாச்சு" /></span> : '—'}</span>
+        <span className="note">{r.pending ? <span className="warn"><B en={'Due ' + inr(r.pending)} ta="பெண்டிங்" /></span> : r.rent ? <span className="ok"><B en="All received" ta="முழுசா வந்தாச்சு" /></span> : '—'}</span>
       </div></div>
       <div className="tile c-red"><div>
         <span className="tt"><B en="Expense" ta="செலவு" /></span><b className="num">{inr(r.expense)}</b>
         <span className="note">{r.rent ? Math.round((r.expense / r.rent) * 100) : 0}% <B en="of rent" ta="வாடகையில்" /></span>
       </div></div>
       <div className="tile c-blue"><div>
-        <span className="tt"><B en="Balance" ta="மீதி" /></span><b className={`num ${r.balance < 0 ? 'bad' : ''}`}>{inr(r.balance)}</b>
+        <span className="tt"><B en="Balance" ta="பேலன்ஸ்" /></span><b className={`num ${r.balance < 0 ? 'bad' : ''}`}>{inr(r.balance)}</b>
         <span className="note">{r.days || '—'} <B en="days" ta="நாள்" /> · {r.km ? nf(r.km) + ' km' : '— km'} · {r.mileage ? r.mileage.toFixed(2) : '—'} km/L</span>
       </div></div>
       <div className="tile c-purple"><div>
         <span className="tt"><B en={dTitle[0]} ta={dTitle[1]} /></span>
         {s.settled || closed ? <b><B en="Settled ✓" ta="செட்டில்" /></b> : <b className="num">{inr(Math.abs(r.settle))}</b>}
-        <span className="note names">{names.length ? names.map((n) => <span key={n}>{n}</span>) : <B en="No driver" ta="டிரைவர் இல்லை" />}</span>
+        <span className="note names">{names.length ? <DriverLines s={s} /> : <B en="No driver" ta="டிரைவர் இல்லை" />}</span>
       </div></div>
       <div className={`tile sheet-t ${closed ? 'c-dgreen' : 'c-orange'}`}><div>
         <span className="tt"><B en="Sheet" ta="ஷீட்" /></span>
-        {closed ? <b><B en="Closed ✓" ta="மூடியது" /></b> : <b><B en="Open" ta="திறந்தது" /></b>}
+        {closed ? <b><B en="Closed ✓" ta="க்ளோஸ் ஆச்சு" /></b> : <b><B en="Open" ta="ஓப்பன்" /></b>}
         <span className="note">{closed ? fmtDate(s.closedAt || '') : <B en={`Checks done ${done}/${all}`} ta="செக் முடிந்தது" />}</span>
       </div></div>
     </section>
@@ -831,8 +848,8 @@ export function SheetEditor({ id }: { id: string }) {
       <span className="frz-n">
         <span><i><B en="Rent" ta="வாடகை" /></i><b className="c-green">{inr(r.rent)}</b></span>
         <span><i><B en="Expense" ta="செலவு" /></i><b className="c-red">{inr(r.expense)}</b></span>
-        <span><i><B en="Balance" ta="மீதி" /></i><b className={r.balance < 0 ? 'bad' : 'c-blue'}>{inr(r.balance)}</b></span>
-        <span><i>{closed ? <B en="Closed" ta="மூடியது" /> : s.settled ? <B en="Driver settled" ta="செட்டில்" /> : <B en={r.settle < 0 ? 'Returns' : 'Pay driver'} ta={r.settle < 0 ? 'திருப்பி' : 'கொடு'} />}</i>{fourth}</span>
+        <span><i><B en="Balance" ta="பேலன்ஸ்" /></i><b className={r.balance < 0 ? 'bad' : 'c-blue'}>{inr(r.balance)}</b></span>
+        <span><i>{closed ? <B en="Closed" ta="க்ளோஸ் ஆச்சு" /> : s.settled ? <B en="Driver settled" ta="செட்டில்" /> : <B en={r.settle < 0 ? 'Returns' : 'Pay driver'} ta={r.settle < 0 ? 'திருப்பி' : 'கொடு'} />}</i>{fourth}</span>
       </span>
     </div>
   )
@@ -841,7 +858,7 @@ export function SheetEditor({ id }: { id: string }) {
   let side: React.ReactNode = null
   if (wide) {
     const mon = monthOf(s)
-    const monthSheets = book.sheets.filter((x) => monthOf(x) === mon && (x.id === s.id || !isEmptySheet(x))).sort((a, b) => (a.from || '').localeCompare(b.from || '') || (a.no || '').localeCompare(b.no || ''))
+    const monthSheets = book.sheets.filter((x) => monthOf(x) === mon && (x.id === s.id || !isEmptySheet(x))).sort(byNumber)
     side = (
       <nav className="panel side s-blue" aria-label="This month's trip sheets">
         <SecHead icon="list" en="This month" ta="இந்த மாதம்" meta={monthSheets.length} />
@@ -860,7 +877,7 @@ export function SheetEditor({ id }: { id: string }) {
   const chk = (ok: boolean, en: string, ta: string, n: string) => (
     <span className={ok ? 'ok' : 'warn'}><b>{ok ? '✓' : '!'} {en} {n}</b> <span className="ta">{ta}</span></span>
   )
-  const route = s.loads.length ? [s.loads[0].from, ...s.loads.map((l) => l.to)].filter(Boolean).join(' → ') : ''
+  const route = routeFull(s)
   const dates = s.from || s.to ? `${fmtDate(s.from) || '—'} – ${fmtDate(s.to) || '—'}` : ''
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
@@ -876,14 +893,16 @@ export function SheetEditor({ id }: { id: string }) {
           {can.edit && <button type="button" className="ghost" onClick={nextSheet}><B en="Next sheet for this truck" ta="அடுத்த ஷீட்" /></button>}
           <button type="button" className="ghost" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? <B en="Making PDF…" ta="PDF தயாராகிறது…" /> : <B en="Download PDF" ta="PDF டவுன்லோட்" />}</button>
           <button type="button" className="ghost" onClick={copy}><B en="WhatsApp" ta="WhatsApp-க்கு காப்பி" /></button>
+          <button type="button" className="ghost" onClick={copyMemo}><B en="Driver memo" ta="டிரைவர் மெமோ" /></button>
+          <button type="button" className="ghost" disabled={memoBusy} onClick={memoPdf}>{memoBusy ? <B en="Making PDF…" ta="PDF தயாராகிறது…" /> : <B en="Driver memo · PDF" ta="டிரைவர் மெமோ PDF" />}</button>
           {!can.owner || closed ? null : confirmDel ? (
             <span className="actions">
               <span className="note"><B en="Delete this sheet?" ta="இந்த ஷீட்டை நீக்கவா?" /></span>
-              <button type="button" className="ghost danger" onClick={deleteSheet}><B en="Delete" ta="நீக்கு" /></button>
+              <button type="button" className="ghost danger" onClick={deleteSheet}><B en="Delete" ta="டெலீட்" /></button>
               <button type="button" className="ghost" onClick={() => setConfirmDel(false)}><B en="Keep" ta="வேண்டாம்" /></button>
             </span>
           ) : (
-            <button type="button" className="ghost danger" onClick={() => setConfirmDel(true)}><B en="Delete" ta="நீக்கு" /></button>
+            <button type="button" className="ghost danger" onClick={() => setConfirmDel(true)}><B en="Delete" ta="டெலீட்" /></button>
           )}
         </div>
       </header>
@@ -894,7 +913,7 @@ export function SheetEditor({ id }: { id: string }) {
             {chk(appOk, 'App check', 'ஆப் செக்', `${pg.appDone}/${pg.app.length}`)}
             {chk(offOk, 'Office check', 'ஆபிஸ் செக்', `${pg.officeDone}/${OFFICE_CHECKS.length}`)}
           </>}
-          <span className="note">{[dates, route, s.paperNo ? `paper sheet ${s.paperNo}` : ''].filter(Boolean).join(' · ')}</span>
+          <span className="note">{[dates, route, s.paperNo ? `memo ${s.paperNo}` : ''].filter(Boolean).join(' · ')}</span>
         </div>
         {!can.edit && <div className="note"><B en="View only — you can see and download, not change." ta="பார்க்க மட்டும் — மாற்ற முடியாது." /></div>}
       </div>
@@ -902,7 +921,7 @@ export function SheetEditor({ id }: { id: string }) {
         <div className="panel closed-b">
           <i className="lock" aria-hidden="true"><Icon name="lock" /></i>
           <div>
-            <b><B en={`Sheet closed · ${fmtDate(s.closedAt || '')}`} ta="ஷீட் மூடியது" /></b>
+            <b><B en={`Sheet closed · ${fmtDate(s.closedAt || '')}`} ta="ஷீட் க்ளோஸ் ஆச்சு" /></b>
             <div className="note"><B en="Driver settled and all rent received — the trip accounts tally. The sheet is locked." ta="டிரைவர் செட்டில், எல்லா வாடகையும் வந்தாச்சு. ஷீட் பூட்டப்பட்டது." /></div>
           </div>
           {reopenBtn}
@@ -942,7 +961,7 @@ export function SheetEditor({ id }: { id: string }) {
       {finish}
 
       <div className="totbar" ref={bar}>
-        <span className="tb-bal"><span className="lbl"><B en="Balance" ta="மீதி" /></span><b className={`num ${r.balance < 0 ? 'bad' : ''}`}>{inr(r.balance)}</b></span>
+        <span className="tb-bal"><span className="lbl"><B en="Balance" ta="பேலன்ஸ்" /></span><b className={`num ${r.balance < 0 ? 'bad' : ''}`}>{inr(r.balance)}</b></span>
         <span className="tb-acts">
           {!locked && <button type="button" className="ghost" onClick={() => openQuick()}>+ <B en="Add" ta="சேர்" /></button>}
           {locked ? <StatusPill s={s} r={r} short /> : s.settled
@@ -956,18 +975,18 @@ export function SheetEditor({ id }: { id: string }) {
         <Modal label="Checklist not done" onClose={() => setMissing(null)}>
           <i className="m-ic" aria-hidden="true">!</i>
           <h3><B en="Checklist not done" ta="செக் லிஸ்ட் முடியவில்லை" /></h3>
-          <p className="note"><B en="The sheet can close only after these are done:" ta="இவை முடிந்த பின் தான் ஷீட் மூடும்:" /></p>
+          <p className="note"><B en="The sheet can close only after these are done:" ta="இவை முடிந்த பின் தான் ஷீட் க்ளோஸ் ஆகும்:" /></p>
           <ul>{missing.map((m) => { const [en, ta] = m.split(' / '); return <li key={m}><b>{en}</b> <span className="ta">{ta}</span></li> })}</ul>
           <button type="button" className="btn" autoFocus onClick={() => { setMissing(null); requestAnimationFrame(firstUndone) }}>OK <span className="ta">சரி</span></button>
         </Modal>
       )}
       {reopen && (
         <Modal label="Reopen sheet" onClose={() => setReopen(false)}>
-          <h3><B en="Reopen this sheet?" ta="ஷீட்டை மீண்டும் திறக்கவா?" /></h3>
+          <h3><B en="Reopen this sheet?" ta="ஷீட்டை ரீஓப்பன் செய்யவா?" /></h3>
           <p className="note"><B en="Every box can be changed again. The Office check ticks are kept. Its profit line leaves Accounts until the sheet is closed again." ta="மீண்டும் மாற்றலாம். டிக் அப்படியே இருக்கும்." /></p>
           <div className="m-acts">
-            <button type="button" className="ghost" onClick={() => setReopen(false)}><B en="Keep closed" ta="மூடியே வை" /></button>
-            <button type="button" className="btn" autoFocus onClick={doReopen}><B en="Reopen sheet" ta="ஷீட்டை திற" /></button>
+            <button type="button" className="ghost" onClick={() => setReopen(false)}><B en="Keep closed" ta="க்ளோஸ் ஆகவே வை" /></button>
+            <button type="button" className="btn" autoFocus onClick={doReopen}><B en="Reopen sheet" ta="ஷீட் ரீஓப்பன்" /></button>
           </div>
         </Modal>
       )}
@@ -983,7 +1002,7 @@ export function SheetEditor({ id }: { id: string }) {
           <div className="pane">
             <h3><B en="Copy this summary" ta="இதை காப்பி செய்யவும்" /></h3>
             <textarea readOnly value={copyText} autoFocus onFocus={(e) => e.target.select()} />
-            <div className="row"><button type="button" className="ghost" onClick={() => setCopyText(null)}><B en="Close" ta="மூடு" /></button></div>
+            <div className="row"><button type="button" className="ghost" onClick={() => setCopyText(null)}><B en="Close" ta="க்ளோஸ்" /></button></div>
           </div>
         </Drawer>
       )}
@@ -1004,7 +1023,7 @@ function RentGot({ rent, got }: { rent: number; got: number }) {
       <span className="rnote">
         {extra > 0 ? <B en={'+' + inr(extra) + ' extra'} ta="டிரைவருக்கு கூடுதல்" />
           : st === 'full' ? <B en="full" ta="முழுதும்" />
-          : <B en={'due ' + inr(-extra)} ta="பாக்கி" />}
+          : <B en={'due ' + inr(-extra)} ta="பெண்டிங்" />}
       </span>
     </div>
   )
@@ -1014,10 +1033,8 @@ function SumPanel({ s, r, canSettle, onSettle, onFinish }: { s: Sheet; r: SheetC
   const row = (en: string, ta: string, v: number, cls = '') => (
     <div className={`r ${cls}`} key={en + cls}><span><B en={en} ta={ta} /></span><span className="num">{inr(v)}</span></div>
   )
-  const exp: [string, string, number][] = ([
-    ['Diesel', 'டீசல்', r.cat.diesel], ['Commission', 'கமிஷன்', r.comm], ['Driver bata', 'டிரைவர் படி', r.bata], ['Cleaner bata', 'கிளீனர் படி', r.cleanerBata],
-    ['Loading', 'ஏற்றுக்கூலி', r.loading], ['Unloading', 'இறக்குக்கூலி', r.unloading], ...OTHER_CATS.map((c) => [c.en, c.ta, r.cat[c.k]]),
-  ] as [string, string, number][]).filter((x) => x[2])
+  // the 9 fixed heads in order, always shown (even at ₹0), then extra heads when used
+  const exp = fixedHeads(r)
   return (
     <>
       {/* settling the driver comes before finishing the sheet; allowed while party rent is still pending */}
@@ -1045,21 +1062,22 @@ function SumPanel({ s, r, canSettle, onSettle, onFinish }: { s: Sheet; r: SheetC
         )}
       </div>
       <div className="panel s-blue">
-        <SecHead icon="calc" en="Trip summary" ta="சுருக்கம்" />
+        <SecHead icon="calc" en="Sheet total" ta="மொத்தம்" />
         <div className="ledger">
           <div className="grp"><B en="Income" ta="வரவு" /></div>
           {row('Total rent', 'மொத்த வாடகை', r.rent, 'tot first')}
           {row('Received in account / cheque', 'அக்கவுண்ட் / செக்', r.accRecv, 'sm in')}
-          <div className="r sm in"><span><B en="Collected by driver" ta="டிரைவர் வசூல்" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(r.drvRecv)}</span></DriverPop></span></div>
-          <div className="r sm in"><span><B en="Still to come" ta="வாடகை பாக்கி" /></span><span className={`num ${r.pending ? 'warn' : 'ok'}`}>{inr(r.pending)}</span></div>
+          <div className="r sm in"><span><B en="Collected by driver" ta="டிரைவர் வாடகை வாங்கியது" /></span><span className="num"><DriverPop s={s}><span className="c-purple">{inr(r.drvRecv)}</span></DriverPop></span></div>
+          <CollectLines s={s} />
+          <div className="r sm in"><span><B en="Still to come" ta="வாடகை பெண்டிங்" /></span><span className={`num ${r.pending ? 'warn' : 'ok'}`}>{inr(r.pending)}</span></div>
           <div className="grp"><B en="Expenses" ta="செலவு" /></div>
-          {exp.length ? exp.map((x) => row(x[0], x[1], x[2], 'sm')) : <div className="r sm"><span><B en="No expenses yet" ta="செலவு இல்லை" /></span></div>}
+          {exp.map((x) => row(x[0], x[1], x[2], 'sm'))}
           {row('Total expense', 'மொத்த செலவு', r.expense, 'tot')}
-          <div className="grp"><B en="Result" ta="மீதி கணக்கு" /></div>
+          <div className="grp"><B en="Result" ta="பேலன்ஸ் கணக்கு" /></div>
           <div className="r sm"><span><B en="Rent − expense" ta="வாடகை − செலவு" /></span><span className="num">{inr(r.rent)} − {inr(r.expense)}</span></div>
-          <div className="r big"><span><B en="Balance" ta="மீதி" /></span><span className={`num ${r.balance < 0 ? 'bad' : 'c-blue'}`}>{inr(r.balance)}</span></div>
-          <div className="r sm"><span><B en="Per day" ta="ஒரு நாளுக்கு மீதி" /> · {r.days || '—'} <B en="days" ta="நாள்" /></span><span className="num">{r.days ? inr(r.perDay) : '—'}</span></div>
-          <div className="r sm"><span><B en="Per km" ta="ஒரு கி.மீ-க்கு மீதி" /> · {r.km ? nf(r.km) + ' km' : '—'}</span><span className="num">{r.perKm ? '₹' + r.perKm.toFixed(2) : '—'}</span></div>
+          <div className="r big"><span><B en="Balance" ta="பேலன்ஸ்" /></span><span className={`num ${r.balance < 0 ? 'bad' : 'c-blue'}`}>{inr(r.balance)}</span></div>
+          <div className="r sm"><span><B en="Per day" ta="ஒரு நாளுக்கு பேலன்ஸ்" /> · {r.days || '—'} <B en="days" ta="நாள்" /></span><span className="num">{r.days ? inr(r.perDay) : '—'}</span></div>
+          <div className="r sm"><span><B en="Per km" ta="ஒரு கி.மீ-க்கு பேலன்ஸ்" /> · {r.km ? nf(r.km) + ' km' : '—'}</span><span className="num">{r.perKm ? '₹' + r.perKm.toFixed(2) : '—'}</span></div>
           <div className="r sm"><span><B en="Mileage" ta="மைலேஜ்" /> · {nf(r.litres)} L</span><span className="num">{r.mileage ? r.mileage.toFixed(2) + ' km/L' : '—'}</span></div>
         </div>
       </div>

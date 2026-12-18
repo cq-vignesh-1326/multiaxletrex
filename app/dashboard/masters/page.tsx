@@ -67,7 +67,7 @@ export default function MastersPage() {
     const n = uses(book, list === 'vehicles' ? 'vehicle' : 'person', name)
     if (n) { setErr(`${name} is used on ${n} sheet(s) or entries, so it can't be removed. Rename it instead. / ஷீட்டில் பயன்படுகிறது, நீக்க முடியாது.`); return }
     mutate((b) => { b[list].splice(i, 1) })
-    toast('Removed / நீக்கப்பட்டது')
+    toast('Removed / டெலீட் ஆனது')
   }
 
   return (
@@ -80,7 +80,7 @@ export default function MastersPage() {
         <h2><B en="Drivers and cleaners" ta="டிரைவர் / கிளீனர்" /> <span className="meta">{book.people.length}</span></h2>
         <div className="tblwrap">
           <table className="m-t">
-            <thead><tr><th>Name<span className="ta">பெயர்</span></th><th>Phone<span className="ta">போன்</span></th><th>Role<span className="ta">வேலை</span></th><th>Licence valid until<span className="ta">லைசென்ஸ்</span></th><th className="num">Trips<span className="ta">டிரிப்</span></th><th>Balance across trips<span className="ta">மொத்த பாக்கி</span></th><th /></tr></thead>
+            <thead><tr><th>Name<span className="ta">பெயர்</span></th><th>Phone<span className="ta">போன்</span></th><th>Role<span className="ta">வேலை</span></th><th>Licence valid until<span className="ta">லைசென்ஸ்</span></th><th className="num">Trips<span className="ta">டிரிப்</span></th><th>Balance across trips<span className="ta">மொத்த பெண்டிங்</span></th><th /></tr></thead>
             <tbody>
               {book.people.map((p, i) => {
                 const acc = p.role === 'driver' ? driverAccount(p.name, book) : null
@@ -164,10 +164,10 @@ function DriverLedger({ name, onClose }: { name: string; onClose: () => void }) 
   return (
     <Modal label={`${name} ledger`} onClose={onClose} wide>
       <h3><B en={`${name} · driver ledger`} ta="டிரைவர் கணக்கு" /></h3>
-      <p className="note"><B en={`${acc.trips} trips · balance across trips:`} ta="மொத்த பாக்கி" /> <BalChip v={acc.balance} /></p>
+      <p className="note"><B en={`${acc.trips} trips · balance across trips:`} ta="மொத்த பெண்டிங்" /> <BalChip v={acc.balance} /></p>
       <div className="tblwrap">
         <table>
-          <thead><tr><th>Date<span className="ta">தேதி</span></th><th>What<span className="ta">விவரம்</span></th><th>Sheet<span className="ta">ஷீட்</span></th><th className="num">Amount<span className="ta">தொகை</span></th><th className="num">Balance<span className="ta">பாக்கி</span></th></tr></thead>
+          <thead><tr><th>Date<span className="ta">தேதி</span></th><th>What<span className="ta">விவரம்</span></th><th>Sheet<span className="ta">ஷீட்</span></th><th className="num">Amount<span className="ta">அமௌண்ட்</span></th><th className="num">Balance<span className="ta">பெண்டிங்</span></th></tr></thead>
           <tbody>
             {acc.rows.map((r, i) => (
               <tr key={i} className={r.open ? 'warn-row' : ''}>
@@ -186,7 +186,7 @@ function DriverLedger({ name, onClose }: { name: string; onClose: () => void }) 
           <div className="f"><label htmlFor="dl-d"><B en="Date" ta="தேதி" /></label><DateInput id="dl-d" value={f.date} onChange={(d) => setF({ ...f, date: d })} label="Date" /></div>
           <div className="f"><label htmlFor="dl-t"><B en="Type" ta="வகை" /></label>
             <select id="dl-t" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as LedgerType })}>{Object.entries(LEDGER_TYPES).map(([k, v]) => <option key={k} value={k}>{T(v[0], v[1])}</option>)}</select></div>
-          <div className="f"><label htmlFor="dl-a"><B en="Amount" ta="தொகை" /></label><input id="dl-a" className="n" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
+          <div className="f"><label htmlFor="dl-a"><B en="Amount" ta="அமௌண்ட்" /></label><input id="dl-a" className="n" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
           <div className="f"><label htmlFor="dl-n"><B en="Note" ta="குறிப்பு" /></label><input id="dl-n" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
           <div className="f" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn" disabled={!num(f.amount)} onClick={() => {
             mutate((b) => { b.ledger.push({ id: uid(), driver: name, date: f.date, type: f.type, amount: num(f.amount), note: f.note.trim() }) })
@@ -194,7 +194,7 @@ function DriverLedger({ name, onClose }: { name: string; onClose: () => void }) 
           }}><B en="Save" ta="சேவ்" /></button></div>
         </div>
       ) : <button type="button" className="ghost" onClick={() => setAdd(true)}>+ <B en="Salary / paid / returned" ta="சம்பளம் / கொடுத்தது" /></button>)}
-      <div className="m-acts"><button type="button" className="btn" onClick={onClose}><B en="Close" ta="மூடு" /></button></div>
+      <div className="m-acts"><button type="button" className="btn" onClick={onClose}><B en="Close" ta="க்ளோஸ்" /></button></div>
     </Modal>
   )
 }

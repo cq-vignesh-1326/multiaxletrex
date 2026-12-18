@@ -10,7 +10,7 @@ export const DEFAULT_BIZ_HEADS: Item[] = [
   { k: 'tax', en: 'Tax', ta: 'வரி' },
   { k: 'insurance', en: 'Insurance', ta: 'இன்சூரன்ஸ்' },
   { k: 'tyres', en: 'Tyres', ta: 'டயர்' },
-  { k: 'maintenance', en: 'Maintenance', ta: 'பராமரிப்பு' },
+  { k: 'maintenance', en: 'Maintenance', ta: 'மெயின்டனன்ஸ்' },
   { k: 'salary', en: 'Salary', ta: 'சம்பளம்' },
   { k: 'office', en: 'Office', ta: 'ஆபிஸ்' },
   { k: 'other', en: 'Other', ta: 'இதர' },
@@ -43,7 +43,8 @@ export function settingsOf(b: Pick<Book, 'settings'>): Settings {
   if (!s) return d
   return {
     ...d, ...s,
-    officeChecks: s.officeChecks?.length ? s.officeChecks : d.officeChecks,
+    // the old "paper sheet" wording became "memo number" (17 Dec 2026)
+    officeChecks: s.officeChecks?.length ? s.officeChecks.map((c) => (c.k === 'paper' && /paper (trip )?sheet/i.test(c.en) ? { ...d.officeChecks.find((x) => x.k === 'paper')! } : c)) : d.officeChecks,
     bizHeads: s.bizHeads?.length ? s.bizHeads : d.bizHeads,
     biz: { ...d.biz, ...(s.biz || {}) },
     remind: { ...d.remind, ...(s.remind || {}) },
