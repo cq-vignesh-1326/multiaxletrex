@@ -100,3 +100,17 @@ export function truckCosts(book: Pick<Book, 'sheets' | 'entries'>, from: string,
   }))
   return map
 }
+
+/** Month by month for the Owner tab, oldest first: profit / loss, put in, took out and running owner total. Only months with something. */
+export function ownerMonths(book: Pick<Book, 'sheets' | 'entries'>, last: string, headName: (k: string) => string, truck = '') {
+  const out: { ym: string; net: number; ownIn: number; ownOut: number; total: number }[] = []
+  let run = 0
+  for (let ym = firstMonth(book, last), i = 0; ym <= last && i < 600; ym = shiftYm(ym, 1), i++) {
+    const ls = monthLines(book, ym, headName, truck)
+    if (!ls.length) continue
+    const t = totalsOf(ls)
+    run += t.ownIn - t.ownOut
+    out.push({ ym, net: t.net, ownIn: t.ownIn, ownOut: t.ownOut, total: run })
+  }
+  return out
+}

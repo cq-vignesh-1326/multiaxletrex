@@ -173,7 +173,7 @@ function memoPage(s: Sheet): string {
   const dc = drvCollections(s)
   const advLines = (s.advances || []).filter((a) => num(a.amount)).map((a) => line([fmtDate(a.date), e(a.mode)].filter(Boolean).join(' · '), inr(num(a.amount)))).join('')
   const dcLines = dc.map((c) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid ${C.line}"><span>Load ${c.load} · ${e(c.route)}${c.date ? ' · ' + fmtDate(c.date) : ''}</span>${c.comm ? `<b style="color:${C.warn};font-size:9.5px;align-self:center">COMM</b>` : ''}<span style="${nr};margin-left:auto">${inr(c.amount)}</span></div>`).join('')
-  const comm = s.commBy === 'driver' ? r.comm : 0
+  const comm = r.comm
   const left = `${h3('Driver advance', 'டிரைவர் அட்வான்ஸ்', C.purple)}
     <div style="font-size:10.5px;font-weight:700;color:${C.mute};margin:4px 0 2px">1 · Cash / GPay advance ${ta('கேஷ் / ஜிபே', 9.5)}</div>
     ${advLines || `<div style="color:${C.mute};padding:4px 0">—</div>`}
@@ -182,8 +182,8 @@ function memoPage(s: Sheet): string {
     ${subBox(`Total driver advance ${ta('மொத்த டிரைவர் அட்வான்ஸ்', 9.5)}`, inr(r.advance), C.purple, true)}
     ${h3('Driver', 'டிரைவர்', C.purple)}
     ${line(`Bata (${r.bataPct}%) ${ta('படி', 9.5)}`, inr(r.bata))}
-    ${comm ? line(`Commission (${r.commPct}%) ${ta('கமிஷன்', 9.5)}`, inr(comm)) : ''}
-    ${subBox(`Total to driver (${comm ? 'bata + commission' : 'bata'}) ${ta(comm ? 'டிரைவருக்கு மொத்தம் (படி + கமிஷன்)' : 'டிரைவருக்கு மொத்தம் (படி)', 9.5)}`, inr(r.bata + comm), C.purple, true)}`
+    ${line(`Commission (${r.commPct}%) ${ta('கமிஷன்', 9.5)}`, inr(comm))}
+    ${subBox(`Total to driver (bata + commission) ${ta('டிரைவருக்கு மொத்தம் (படி + கமிஷன்)', 9.5)}`, inr(r.bata + comm), C.purple, true)}`
   const blank = (en: string, t: string, b = false) => `<div style="display:flex;align-items:flex-end;gap:10px;padding:9px 0 0"><span style="flex:none;${b ? 'font-weight:800' : ''}">${en} ${t ? ta(t, 9.5) : ''}</span><span style="flex:1;border-bottom:1px solid ${C.ink};height:14px"></span></div>`
   const [sEn, sTa] = settleWords(r.settle)
   const right = open

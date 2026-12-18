@@ -307,11 +307,10 @@ export function SheetEditor({ id }: { id: string }) {
       </div>
       <div className="secfoot">
         <button type="button" className="ghost" onClick={() => addRow('loads')}><B en="Add load" ta="லோடு சேர்" /></button>
-        <span className="note"><B en={`Commission is ${r.commPct}% of rent · change % in Sheet details`} ta={`கமிஷன் வாடகையில் ${r.commPct}%`} /></span>
+        <span className="note"><B en={`Commission is ${r.commPct}% of rent and goes to the driver (like bata) · if the party cut it, enter that as a Driver rent collection with remark COMM · change % in Sheet details`} ta={`கமிஷன் வாடகையில் ${r.commPct}%`} /></span>
       </div>
       <div className="byset">
         <span className="note"><B en="Who paid these from trip cash?" ta="டிரிப் பணத்தில் யார் கொடுத்தது?" /></span>
-        <label><B en="Commission" ta="கமிஷன்" /> {bySel('commBy', 'Commission paid by')}</label>
         <label><B en="Loading" ta="லோடிங்" /> {bySel('loadBy', 'Loading paid by')}</label>
         <label><B en="Unloading" ta="அன்லோடிங்" /> {bySel('unloadBy', 'Unloading paid by')}</label>
       </div>

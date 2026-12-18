@@ -92,7 +92,8 @@ function calcSheet(s: Sheet): SheetCalc {
 
   const d: DriverItem[] = []
   if (catDriver.diesel) d.push(['Diesel paid in cash', 'டீசல்', catDriver.diesel])
-  if (s.commBy === 'driver' && comm) d.push(['Commission', 'கமிஷன்', comm])
+  // commission (like bata) is always the driver's; if the party cut it, the office enters that as a COMM driver collection
+  if (comm) d.push(['Commission', 'கமிஷன்', comm])
   if (bata) d.push(['Driver bata', 'டிரைவர் படி', bata])
   if (cleanerBata) d.push(['Cleaner bata', 'கிளீனர் படி', cleanerBata])
   if (s.loadBy === 'driver' && loading) d.push(['Loading', 'லோடிங்', loading])
@@ -309,9 +310,8 @@ export function memoText(s: Sheet, biz = 'PalaniMurugan') {
   X.push('')
   X.push('*டிரைவர் / Driver*')
   X.push(`Bata ${r.bataPct}% ${inr(r.bata)}`)
-  const comm = s.commBy === 'driver' ? r.comm : 0
-  if (comm) X.push(`Commission ${r.commPct}% ${inr(comm)}`)
-  X.push(`*Total to driver (${comm ? 'bata + commission' : 'bata'}) ${inr(r.bata + comm)}*`)
+  X.push(`Commission ${r.commPct}% ${inr(r.comm)}`)
+  X.push(`*Total to driver (bata + commission) ${inr(r.bata + r.comm)}*`)
   if (s.closed || s.settled) {
     X.push('')
     X.push(`Driver spent ${inr(r.driverSpent)} · Less advance ${inr(-r.advance)}`)

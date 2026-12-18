@@ -56,6 +56,8 @@ npm run lint
 ## Key rules from the paper process
 
 - Commission and driver bata are a % of rent (defaults 5% and 10%, per sheet).
+- Commission is always the driver's, like bata (`commBy` is ignored, no longer shown). If the party cut it from the rent, the office
+  enters that as a driver collection with remark COMM, so it comes back through the driver advance.
 - Rent payments are recorded per load; cash the driver collects (`mode: 'driver'`) counts toward his advance.
 - Driver settlement = what the driver paid from trip cash − (advances + rent he collected). Positive → pay driver.
 - Expense lines have `by: 'driver' | 'office'`; only driver-paid lines enter the driver account.
@@ -66,6 +68,7 @@ npm run lint
 - Accounts income = one auto line per closed sheet (its balance, dated `closedAt`); reopening removes it.
 - Accounts entries: `dir` in (other income) / out (expense) / own-in / own-out (owner money — never income or expense,
   only "Money in business"). Adjustment = head `adjust` with dir in (+) or out (−). Truck picker filters trip profit and entries.
+  Two tabs: Business account (profit & loss, no owner entries) and Owner money in / out (till date, month by month).
 - Dates are dd/mm/yyyy everywhere (`fmtDate` / `fmtD` / `fmtRange`; Excel converts ISO dates); ranges "start – end".
 - Sheet lists sort by `byNumber` (plate A→Z, then 001, 002 …); Overview "latest" stays newest first. Drivers show as D1 / D2.
 - Expense list is fixed (`fixedHeads` in `calc.ts`: 9 heads in order, even at ₹0, then extras when used) on screen, PDF, WhatsApp.
